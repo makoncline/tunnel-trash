@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  defaultPreferences,
+  initialPreferences,
+  parsePreferences,
+} from "../src/lib/closed-snow-preferences.ts";
+import {
+  buildDocumentRefreshUrl,
+  cleanRefreshParams,
+} from "../src/lib/closed-snow-version.ts";
+import { denverDateString } from "../src/lib/closed-snow.ts";
+
+const page = "https://www.tunnel-trash.com/closed-snow";
+const beforeMidnight = denverDateString(Date.parse("2026-11-29T06:59:59Z"));
+const atMidnight = denverDateString(Date.parse("2026-11-29T07:00:00Z"));
+const legacy = {
+  filters: {
+    pass: "epic",
+    openOnly: false,
+    newSnowOnly: false,
+    sortBy: "base",
+  },
+  gauges: "off",
+  pinned: ["vail"],
+};
+const sameDay = { ...legacy, mode: "now", modeDate: "2026-11-28" };
+
+test("saved camera mode expires at Denver midnight", () => {
+  const saved = parsePreferences(JSON.stringify(sameDay));
+  assert.equal(
+    initialPreferences(saved, new URL(page), beforeMidnight).mode,
+    "now",
+  );
+  assert.equal(
+    initialPreferences(saved, new URL(page), atMidnight).mode,
+    "morning",
+  );
+});
+
+test("older and malformed mode preferences keep existing filters and gauges", () => {
+  const saved = parsePreferences(JSON.stringify(legacy));
+  assert.deepEqual(saved, legacy);
+  assert.deepEqual(initialPreferences(saved, new URL(page), beforeMidnight), {
+    mode: "morning",
+    filters: legacy.filters,
+    resortId: null,
+  });
+  const { pinned, ...withoutPins } = legacy;
+  assert.deepEqual(parsePreferences(JSON.stringify(withoutPins)), {
+    ...legacy,
+    pinned: [],
+  });
+
+  for (const mode of [
+    { mode: "unknown", modeDate: sameDay.modeDate },
+    { mode: "now", modeDate: "bad-date" },
+    { mode: "now" },
+  ]) {
+    const parsed = parsePreferences(JSON.stringify({ ...legacy, ...mode }));
+    assert.equal(
+      initialPreferences(parsed, new URL(page), beforeMidnight).mode,
+      "morning",
+    );
+    assert.deepEqual(parsed.filters, legacy.filters);
+    assert.equal(parsed.gauges, legacy.gauges);
+    assert.deepEqual(parsed.pinned, pinned);
+  }
+  assert.deepEqual(parsePreferences("{"), defaultPreferences);
+});
+
+test("valid URL controls take precedence without changing saved preferences", () => {
+  const saved = parsePreferences(JSON.stringify(sameDay));
+  const url = new URL(
+    `${page}?mode=morning&pass=ikon&sort=drive&open=1&snow=1&resort=copper#vail`,
+  );
+  assert.deepEqual(initialPreferences(saved, url, beforeMidnight), {
+    mode: "morning",
+    filters: {
+      pass: "ikon",
+      openOnly: true,
+      newSnowOnly: true,
+      sortBy: "drive",
+    },
+    resortId: "copper",
+  });
+  assert.deepEqual(saved, sameDay);
+  const nextDayUrl = new URL(`${page}?mode=now&pass=all#beaver%2Dcreek`);
+  assert.deepEqual(initialPreferences(saved, nextDayUrl, atMidnight), {
+    mode: "now",
+    filters: { ...legacy.filters, pass: "all" },
+    resortId: "beaver-creek",
+  });
+});
+
+test("invalid URL controls fall back to saved preferences and a valid hash", () => {
+  const saved = parsePreferences(JSON.stringify(sameDay));
+  const url = new URL(
+    `${page}?mode=unknown&pass=other&sort=other&open=true&snow=0&resort=%20#vail`,
+  );
+  assert.deepEqual(initialPreferences(saved, url, beforeMidnight), {
+    mode: "now",
+    filters: legacy.filters,
+    resortId: "vail",
+  });
+  assert.equal(
+    initialPreferences(saved, new URL(`${page}#%`), beforeMidnight).resortId,
+    null,
+  );
+});
+
+test("manual and automatic document refresh keep shared-link parameters and the hash", () => {
+  const shared = "?mode=now&pass=ikon&sort=base&open=1&snow=1&resort=copper";
+  const href = `${page}${shared}&cs_build=old#vail`;
+  for (const [expectedBuild, extra] of [
+    [null, ""],
+    ["new", "&cs_build=new"],
+  ]) {
+    const refresh = buildDocumentRefreshUrl(href, "123", expectedBuild);
+    assert.equal(refresh, `${page}${shared}${extra}&cs_refresh=123#vail`);
+    assert.equal(
+      cleanRefreshParams(refresh, "new").nextUrl,
+      `/closed-snow${shared}#vail`,
+    );
+  }
+});

@@ -69,25 +69,19 @@ import {
 import type { SkiDay } from "@/lib/closed-snow-weather";
 import type { ForecastDay, ForecastFeed, ResortForecast } from "@/lib/closed-snow-forecast";
 import { comparePinnedFirst } from "@/lib/closed-snow-pins";
+import { listCameraClips, pickDefaultClip } from "@/lib/closed-snow-cameras";
+import type { CameraMode, ResortFilters } from "@/lib/closed-snow-preferences";
 import { ForecastStagger } from "./forecast-stagger";
 import viewer from "./snow.module.css";
 import styles from "./resort-cards.module.css";
 import { StakePhoto } from "./stake-photo";
 
-export type CameraMode = "morning" | "now";
-export type PassFilter = "all" | "epic" | "ikon";
-export type SortBy = "fresh" | "week" | "base" | "drive";
-export type ResortFilters = {
-  pass: PassFilter;
-  openOnly: boolean;
-  newSnowOnly: boolean;
-  sortBy: SortBy;
-};
 export type OpenCameraTarget = {
   resortId: string;
   name: string;
   initialMedia: string;
 };
+type InlinePlayback = { resortId: string; kind: Clip["kind"] };
 
 export const RESORT_PASSES: Record<string, "epic" | "ikon"> = {
   vail: "epic",
@@ -371,32 +365,6 @@ function InlineCardClip({
   );
 }
 
-function pickDefaultClip(morning: Camera | null | undefined, now: Camera | null | undefined) {
-  const all: { camera: Camera; clip: Clip }[] = [];
-  const seen = new Set<string>();
-  for (const source of [morning, now]) {
-    if (!source) continue;
-    for (const clip of source.clips) {
-      if (seen.has(clip.kind)) continue;
-      seen.add(clip.kind);
-      all.push({ camera: source, clip });
-    }
-  }
-  const preference: Clip["kind"][] = [
-    "close-to-open",
-    "until-opening",
-    "until-clearing",
-    "last-24h",
-    "last-48h",
-    "last-72h",
-  ];
-  for (const kind of preference) {
-    const match = all.find((item) => item.clip.kind === kind);
-    if (match) return match;
-  }
-  return all[0] ?? null;
-}
-
 function StakeMedia({
   resortId,
   name,
@@ -417,10 +385,10 @@ function StakeMedia({
   morningView: View | null;
   nowView: View | null;
   activeMode: CameraMode;
-  playingClip: boolean;
+  playingClip: Clip["kind"] | undefined;
   showHoldHint?: boolean;
   onSelectMode: (next: CameraMode) => void;
-  onPlayClip: () => void;
+  onPlayClip: (kind: Clip["kind"]) => void;
   onStopClip: () => void;
   open: (target: OpenCameraTarget, button: HTMLButtonElement) => void;
   now: number;
@@ -429,19 +397,22 @@ function StakeMedia({
   const distinctNow =
     !!nowView && (!morningView || !isSameCapture(morningView.camera, nowView.camera));
   const activeView = activeMode === "now" ? nowView : morningView;
-  const defaultClip = pickDefaultClip(morningView?.camera, nowView?.camera);
-  const clipSource = defaultClip?.camera ?? null;
-  const primaryClip = defaultClip?.clip ?? null;
+  const clips = listCameraClips(
+    morningView?.camera ?? null,
+    nowView?.camera ?? null,
+  );
+  const playing = clips.find(({ clip }) => clip.kind === playingClip);
+  const primaryClip = pickDefaultClip(clips, activeMode)?.clip;
 
-  if (playingClip && clipSource && primaryClip) {
+  if (playing) {
     return (
       <InlineCardClip
         name={name}
-        camera={clipSource}
-        clip={primaryClip}
+        camera={playing.source}
+        clip={playing.clip}
         onStop={onStopClip}
         onExpand={(button) =>
-          open({ resortId, name, initialMedia: primaryClip.kind }, button)
+          open({ resortId, name, initialMedia: playing.clip.kind }, button)
         }
       />
     );
@@ -544,7 +515,7 @@ function StakeMedia({
             aria-label={`Play ${name} timelapse`}
             onClick={() => {
               recordAction("clip_play", `${resortId}:${primaryClip.kind}`);
-              onPlayClip();
+              onPlayClip(primaryClip.kind);
             }}
           >
             <Play size={11} aria-hidden="true" />
@@ -790,7 +761,7 @@ export function AvailableStakes({
   open: (target: OpenCameraTarget, button: HTMLButtonElement) => void;
   recordAction: RecordAnalyticsAction;
 }) {
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [playback, setPlayback] = useState<InlinePlayback | null>(null);
   const ids = new Map<string, { name: string; morning: View | null; now: View | null }>();
   for (const camera of morning.entries) {
     const basis = camera.morning?.basis;
@@ -827,6 +798,7 @@ export function AvailableStakes({
           <article
             key={id}
             className={`${styles.card} ${styles.cameraOnly}${isPinned ? ` ${styles.cardPinned}` : ""}`}
+            data-resort-id={id}
             data-pinned={isPinned ? "true" : undefined}
           >
             <StakeMedia
@@ -835,13 +807,13 @@ export function AvailableStakes({
               morningView={entry.morning}
               nowView={entry.now}
               activeMode={activeMode}
-              playingClip={playingId === id}
+              playingClip={playback?.resortId === id ? playback.kind : undefined}
               onSelectMode={(next) => {
-                setPlayingId((prev) => (prev === id ? null : prev));
+                setPlayback((prev) => (prev?.resortId === id ? null : prev));
                 onCardMode(id, next);
               }}
-              onPlayClip={() => setPlayingId(id)}
-              onStopClip={() => setPlayingId(null)}
+              onPlayClip={(kind) => setPlayback({ resortId: id, kind })}
+              onStopClip={() => setPlayback(null)}
               open={open}
               now={now}
               recordAction={recordAction}
@@ -1068,10 +1040,10 @@ function ResortCard({
   morningView: View | null;
   nowView: View | null;
   activeMode: CameraMode;
-  playingClip: boolean;
+  playingClip: Clip["kind"] | undefined;
   showHoldHint?: boolean;
   onSelectMode: (next: CameraMode) => void;
-  onPlayClip: () => void;
+  onPlayClip: (kind: Clip["kind"]) => void;
   onStopClip: () => void;
   scale: number;
   forecastScale: number;
@@ -1785,7 +1757,7 @@ export function ResortCards({
     date: string | null;
     fromDetails?: boolean;
   } | null>(null);
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [playback, setPlayback] = useState<InlinePlayback | null>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const timelineNodes = useRef(new Map<string, HTMLDivElement>());
   const sharedScrollLeft = useRef(0);
@@ -2025,14 +1997,14 @@ export function ResortCards({
                   morningView={morningView}
                   nowView={nowView}
                   activeMode={activeMode}
-                  playingClip={playingId === resort.resortId}
+                  playingClip={playback?.resortId === resort.resortId ? playback.kind : undefined}
                   showHoldHint={showHoldHint}
                   onSelectMode={(next) => {
-                    setPlayingId((prev) => (prev === resort.resortId ? null : prev));
+                    setPlayback((prev) => (prev?.resortId === resort.resortId ? null : prev));
                     onCardMode(resort.resortId, next);
                   }}
-                  onPlayClip={() => setPlayingId(resort.resortId)}
-                  onStopClip={() => setPlayingId(null)}
+                  onPlayClip={(kind) => setPlayback({ resortId: resort.resortId, kind })}
+                  onStopClip={() => setPlayback(null)}
                   scale={scale}
                   forecastScale={forecastScale}
                   resortForecast={forecastById.get(resort.resortId) ?? null}
@@ -2044,7 +2016,7 @@ export function ResortCards({
                   roadEntry={roadById.get(resort.resortId) ?? null}
                   originName={originName}
                   open={(target, button) => {
-                    setPlayingId(null);
+                    setPlayback(null);
                     open(target, button);
                   }}
                   openMore={(button) => show(resort, null, button)}

@@ -40,7 +40,7 @@ function track(overrides = {}) {
   return { tracker, events };
 }
 
-function browser(t, { storage = memoryStorage(), navigator = {}, fetch } = {}) {
+function browser(t, { storage = memoryStorage(), navigator = {}, fetch, matchMedia } = {}) {
   let clock = 0;
   const document = Object.assign(new EventTarget(), {
     visibilityState: "visible",
@@ -50,6 +50,7 @@ function browser(t, { storage = memoryStorage(), navigator = {}, fetch } = {}) {
     document,
     navigator,
     fetch,
+    matchMedia,
     localStorage: storage,
     performance: { now: () => clock },
     crypto: { randomUUID },
@@ -88,6 +89,7 @@ test("visitor stays the same across visits and sessions get new IDs", () => {
   assert.match(first.sessionId, /^[\da-f-]{36}$/);
   assert.equal(first.returning, false);
   assert.equal(first.viewport, "desktop");
+  assert.equal(first.displayMode, "browser");
   assert.deepEqual(JSON.parse(storage.getItem(visitorKey)), {
     visitorId: first.visitorId,
     firstSeenDate: "2026-11-21",
@@ -217,7 +219,7 @@ test("tracker sends only supported actions and limits each flush to 50", () => {
     { kind: "directions_click", target: "winter-park:cotrip" },
     { kind: "filter_change", target: "pass:ikon" },
     { kind: "sort_change", target: "drive" },
-    { kind: "mode_switch", target: "now" },
+    { kind: "mode_switch", target: "dock:now" },
     { kind: "refresh_click" },
   ];
   tracker.startVisible();
@@ -251,6 +253,47 @@ test("tracker sends only supported actions and limits each flush to 50", () => {
   tracker.flush();
   assert.equal(events.length, 3);
 });
+
+test("tracker retains all six mode targets and includes display mode in both event types", () => {
+  const { tracker, events } = track({ displayMode: "pwa" });
+  const targets = [
+    "dock:now",
+    "dock:morning",
+    "card:now",
+    "card:morning",
+    "modal:now",
+    "modal:morning",
+  ];
+  for (const target of targets) tracker.record("mode_switch", target);
+  tracker.flush();
+  assert.equal(events[0].displayMode, "pwa");
+  assert.equal(events[1].displayMode, "pwa");
+  assert.deepEqual(events[1].actions, targets.map((target) => ({ kind: "mode_switch", target })));
+});
+
+for (const [name, options] of [
+  ["standalone media query", { matches: true, navigator: {} }],
+  ["iOS standalone flag", { matches: false, navigator: { standalone: true } }],
+]) {
+  test(`browser analytics identifies a PWA by the ${name}`, (t) => {
+    browser(t, {
+      navigator: options.navigator,
+      matchMedia(query) {
+        assert.equal(query, "(display-mode: standalone)");
+        return { matches: options.matches };
+      },
+    });
+    const events = [];
+    const tracker = createBrowserAnalyticsTracker(
+      CLOSED_SNOW_ORIGIN,
+      firstSeenDate,
+      (event) => events.push(event),
+    );
+    const stop = tracker.start();
+    stop();
+    assert.equal(events[0].displayMode, "pwa");
+  });
+}
 
 test("server rendering skips browser analytics", () => {
   assert.equal(
@@ -305,6 +348,7 @@ test("string beacon and keepalive fallback use the same event contract", (t) => 
     path: "/closed-snow",
     returning: false,
     viewport: "mobile",
+    displayMode: "browser",
     referrerHost: "snow.example",
   };
   assert.deepEqual(JSON.parse(firstBody), pageView);
