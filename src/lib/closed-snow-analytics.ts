@@ -18,12 +18,14 @@ type Action = { kind: ActionKind; target?: string };
 export type RecordAnalyticsAction = (kind: ActionKind, target?: string) => void;
 
 type Visitor = { visitorId: string; firstSeenDate: string };
+type DisplayMode = "browser" | "pwa";
 type Visit = {
   visitorId: string;
   sessionId: string;
   path: "/closed-snow";
   returning: boolean;
   viewport: "mobile" | "desktop";
+  displayMode: DisplayMode;
   referrerHost?: string;
 };
 type AnalyticsEvent = Visit &
@@ -38,6 +40,7 @@ type TrackerOptions = {
   randomUUID: () => string;
   now: () => number;
   viewportWidth: number;
+  displayMode?: DisplayMode;
   referrer: string;
   hostname: string;
   send: Send;
@@ -101,6 +104,7 @@ export function createAnalyticsTracker(options: TrackerOptions) {
     sessionId: options.randomUUID(),
     path: "/closed-snow",
     viewport: options.viewportWidth < 768 ? "mobile" : "desktop",
+    displayMode: options.displayMode ?? "browser",
     ...(referrer && { referrerHost: referrer }),
   };
   let viewed = false;
@@ -178,13 +182,17 @@ export function createBrowserAnalyticsTracker(
   if (typeof window === "undefined" || (!send && window.navigator.webdriver))
     return null;
   if (!window.crypto?.randomUUID) return null;
-  const { document, performance } = window;
+  const { document, navigator, performance } = window;
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   const tracker = createAnalyticsTracker({
     storage: () => window.localStorage,
     firstSeenDate,
     randomUUID: () => window.crypto.randomUUID(),
     now: () => performance.now(),
     viewportWidth: window.innerWidth,
+    displayMode: standalone ? "pwa" : "browser",
     referrer: document.referrer,
     hostname: window.location.hostname,
     send: send ?? ((event) => postEvent(`${origin}/v1/events`, event)),

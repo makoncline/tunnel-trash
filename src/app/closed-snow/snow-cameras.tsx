@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,8 +31,17 @@ import {
   type RecordAnalyticsAction,
 } from "@/lib/closed-snow-analytics";
 import { currentBrief, loadBrief, type Brief } from "@/lib/closed-snow-brief";
+import { clipNames, listCameraClips } from "@/lib/closed-snow-cameras";
 import { currentForecast, loadForecast, type ForecastFeed } from "@/lib/closed-snow-forecast";
 import { normalizePinnedResorts, togglePinnedResort } from "@/lib/closed-snow-pins";
+import {
+  defaultPreferences,
+  initialPreferences,
+  parsePreferences,
+  type CameraMode,
+  type Preferences,
+  type ResortFilters,
+} from "@/lib/closed-snow-preferences";
 import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
 import {
   buildDocumentRefreshUrl,
@@ -52,11 +60,7 @@ import { SupportFooter } from "./support-footer";
 import {
   AvailableStakes,
   ResortCards,
-  type CameraMode,
   type OpenCameraTarget,
-  type PassFilter,
-  type ResortFilters,
-  type SortBy,
 } from "./resort-cards";
 import { StakePhoto } from "./stake-photo";
 import { Timelapse } from "./timelapse";
@@ -92,22 +96,6 @@ const shortClock = (at: number) =>
 const stamp = (at: string) => format.format(new Date(at));
 const timestamp = (camera: { capturedAt: string; timeBasis: string }) =>
   `${camera.timeBasis === "unknown" ? "Fetched " : ""}${stamp(camera.capturedAt)}`;
-const clipNames: Record<Clip["kind"], string> = {
-  "close-to-open": "Since close",
-  "until-opening": "Since close",
-  "until-clearing": "Pre-clear",
-  "last-24h": "24h",
-  "last-48h": "48h",
-  "last-72h": "72h",
-};
-const clipOrder: Clip["kind"][] = [
-  "close-to-open",
-  "until-opening",
-  "until-clearing",
-  "last-24h",
-  "last-48h",
-  "last-72h",
-];
 const morningButtonNames: Record<string, string> = {
   "before-clearing": "Before clear",
   "at-opening": "Opening",
@@ -119,28 +107,11 @@ const PULL_MAX = 96;
 const PULL_HOLD = 44;
 const PULL_START_SLOP = 10;
 
-const defaultFilters: ResortFilters = {
-  pass: "all",
-  openOnly: false,
-  newSnowOnly: false,
-  sortBy: "fresh",
-};
 const preferencesKey = "closed-snow:prefs:v1";
-const preferencesSchema = z
-  .object({
-    filters: z
-      .object({
-        pass: z.enum(["all", "epic", "ikon"]),
-        openOnly: z.boolean(),
-        newSnowOnly: z.boolean(),
-        sortBy: z.enum(["fresh", "week", "base", "drive"]),
-      })
-      .strict(),
-    gauges: z.enum(["back", "diagonal", "off"]),
-    pinned: z.array(z.string().min(1).max(40)).max(20).optional().default([]),
-  })
-  .strict();
-type GaugePlacement = z.infer<typeof preferencesSchema>["gauges"];
+
+function todayInDenver() {
+  return denverDateString(Date.now());
+}
 
 function findCamera(feed: Feed, resortId: string) {
   return (
@@ -190,7 +161,7 @@ function CameraMedia({
   activeClip: { clip: Clip; source: Camera } | null;
   onPlay: (kind: Clip["kind"]) => void;
   clear?: boolean;
-  gauges?: GaugePlacement;
+  gauges?: Preferences["gauges"];
 }) {
   const shown =
     clear && camera.clearedReference ? camera.clearedReference : camera;
@@ -266,13 +237,15 @@ export function SnowCameras({
   const [feeds, setFeeds] = useState({ current, morning });
   const [resorts, setResorts] = useState(conditions);
   const [mode, setMode] = useState<CameraMode>("morning");
-  const [filters, setFilters] = useState<ResortFilters>(defaultFilters);
+  const [filters, setFilters] = useState(defaultPreferences.filters);
   const [overrides, setOverrides] = useState<Record<string, CameraMode>>({});
   const [selected, setSelected] = useState<{ resortId: string; name: string } | null>(null);
   const [media, setMedia] = useState("morning");
-  const [gauges, setGauges] = useState<GaugePlacement>("back");
-  const [pinned, setPinned] = useState<string[]>([]);
-  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [gauges, setGauges] = useState(defaultPreferences.gauges);
+  const [pinned, setPinned] = useState(defaultPreferences.pinned);
+  const savedPreferences = useRef(defaultPreferences);
+  const [linkedResortId, setLinkedResortId] = useState<string | null>(null);
+  const scrolledToLinkedResort = useRef(false);
   const [checkedAt, setCheckedAt] = useState(Math.max(asOf, conditions.checkedAt));
   const [refreshedAt, setRefreshedAt] = useState(Math.max(asOf, conditions.checkedAt));
   const initialCheckedAtRef = useRef(Math.max(asOf, conditions.checkedAt));
@@ -305,19 +278,7 @@ export function SnowCameras({
   const nowCamera = selected ? findCamera(feeds.current, selected.resortId) : null;
   const distinctDialogNow =
     !!nowCamera && (!usableMorning || !isSameCapture(usableMorning, nowCamera));
-  const allClips: { clip: Clip; source: Camera }[] = [];
-  const seenKinds = new Set<string>();
-  for (const source of [usableMorning, nowCamera]) {
-    if (!source) continue;
-    for (const clip of source.clips) {
-      if (seenKinds.has(clip.kind)) continue;
-      seenKinds.add(clip.kind);
-      allClips.push({ clip, source });
-    }
-  }
-  allClips.sort(
-    (a, b) => clipOrder.indexOf(a.clip.kind) - clipOrder.indexOf(b.clip.kind),
-  );
+  const allClips = listCameraClips(usableMorning, nowCamera);
   const activeClip = allClips.find((item) => item.clip.kind === media) ?? null;
   const clear = media === "clear";
   const showingNow = media === "now" && !!nowCamera && distinctDialogNow;
@@ -348,39 +309,37 @@ export function SnowCameras({
   useEffect(() => {
     analytics.current ??= createBrowserAnalyticsTracker(
       CLOSED_SNOW_ORIGIN,
-      denverDateString(Date.now()),
+      todayInDenver(),
     );
     return analytics.current?.start();
   }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      let saved = defaultPreferences;
       try {
-        const stored = localStorage.getItem(preferencesKey);
-        if (stored === null) return;
-        const parsed = preferencesSchema.safeParse(JSON.parse(stored));
-        if (parsed.success) {
-          setFilters(parsed.data.filters);
-          setGauges(parsed.data.gauges);
-          setPinned(normalizePinnedResorts(parsed.data.pinned));
-        }
+        saved = parsePreferences(localStorage.getItem(preferencesKey));
       } catch {
-        return;
-      } finally {
-        setPreferencesLoaded(true);
+        // The browser can block storage even when URL preferences still work.
       }
+      savedPreferences.current = saved;
+      const initial = initialPreferences(saved, new URL(window.location.href), todayInDenver());
+      setFilters(initial.filters);
+      setMode(initial.mode);
+      setLinkedResortId(initial.resortId);
+      setGauges(saved.gauges);
+      setPinned(normalizePinnedResorts(saved.pinned));
     }, 0);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    if (!preferencesLoaded) return;
-    try {
-      localStorage.setItem(preferencesKey, JSON.stringify({ filters, gauges, pinned }));
-    } catch {
-      return;
-    }
-  }, [filters, gauges, pinned, preferencesLoaded]);
+    if (!linkedResortId || scrolledToLinkedResort.current) return;
+    const card = document.querySelector(`[data-resort-id="${linkedResortId}"]`);
+    if (!card) return;
+    scrolledToLinkedResort.current = true;
+    card.scrollIntoView();
+  }, [linkedResortId, feeds, resorts]);
 
   const triggerDocumentRefresh = useCallback(() => {
     setRefreshing(true);
@@ -671,14 +630,24 @@ export function SnowCameras({
     analytics.current?.record(kind, target);
   };
 
+  function savePreferences(update: Partial<Preferences>) {
+    savedPreferences.current = { ...savedPreferences.current, ...update };
+    try {
+      localStorage.setItem(preferencesKey, JSON.stringify(savedPreferences.current));
+    } catch {
+      return;
+    }
+  }
+
   function setGlobalMode(next: CameraMode) {
-    recordAction("mode_switch", next);
+    recordAction("mode_switch", `dock:${next}`);
     setMode(next);
     setOverrides({});
+    savePreferences({ mode: next, modeDate: todayInDenver() });
   }
 
   function setCardMode(resortId: string, next: CameraMode) {
-    recordAction("mode_switch", next);
+    recordAction("mode_switch", `card:${next}`);
     setOverrides((previous) => {
       const updated = { ...previous };
       if (next === mode) delete updated[resortId];
@@ -690,21 +659,28 @@ export function SnowCameras({
   function togglePin(resortId: string) {
     const wasPinned = pinned.includes(resortId);
     recordAction("filter_change", `${wasPinned ? "unpin" : "pin"}:${resortId}`);
-    setPinned((prev) => togglePinnedResort(prev, resortId));
+    const next = togglePinnedResort(pinned, resortId);
+    setPinned(next);
+    savePreferences({ pinned: next });
   }
 
-  function setPass(pass: PassFilter) {
+  function updateFilters(update: Partial<ResortFilters>) {
+    setFilters((previous) => ({ ...previous, ...update }));
+    savePreferences({ filters: { ...savedPreferences.current.filters, ...update } });
+  }
+
+  function setPass(pass: ResortFilters["pass"]) {
     recordAction("filter_change", `pass:${pass}`);
-    setFilters((prev) => ({ ...prev, pass }));
+    updateFilters({ pass });
   }
 
   function resetFilters() {
     recordAction("filter_change", "reset");
-    setFilters(defaultFilters);
+    updateFilters(defaultPreferences.filters);
   }
 
   function selectCameraMode(next: CameraMode) {
-    recordAction("mode_switch", next);
+    recordAction("mode_switch", `modal:${next}`);
     setMedia(next);
   }
 
@@ -872,7 +848,7 @@ export function SnowCameras({
             aria-pressed={filters.openOnly}
             onClick={() => {
               recordAction("filter_change", filters.openOnly ? "open:off" : "open:on");
-              setFilters((prev) => ({ ...prev, openOnly: !prev.openOnly }));
+              updateFilters({ openOnly: !filters.openOnly });
             }}
           >
             Open
@@ -883,7 +859,7 @@ export function SnowCameras({
             aria-pressed={filters.newSnowOnly}
             onClick={() => {
               recordAction("filter_change", filters.newSnowOnly ? "new-snow:off" : "new-snow:on");
-              setFilters((prev) => ({ ...prev, newSnowOnly: !prev.newSnowOnly }));
+              updateFilters({ newSnowOnly: !filters.newSnowOnly });
             }}
           >
             New snow
@@ -895,9 +871,9 @@ export function SnowCameras({
               aria-label="Sort resorts"
               value={filters.sortBy}
               onChange={(event) => {
-                const sortBy = event.currentTarget.value as SortBy;
+                const sortBy = event.currentTarget.value as ResortFilters["sortBy"];
                 recordAction("sort_change", sortBy);
-                setFilters((prev) => ({ ...prev, sortBy }));
+                updateFilters({ sortBy });
               }}
             >
               <option value="fresh">Sort: Fresh</option>
@@ -1097,6 +1073,7 @@ export function SnowCameras({
                     onValueChange={(value) => {
                       if (value === "back" || value === "diagonal" || value === "off") {
                         setGauges(value);
+                        savePreferences({ gauges: value });
                       }
                     }}
                     className={styles.mode}

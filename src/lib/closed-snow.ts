@@ -12,6 +12,7 @@ const clipSchema = z.object({
     "until-clearing",
     "until-opening",
     "close-to-open",
+    "today",
     "last-24h",
     "last-48h",
     "last-72h",
