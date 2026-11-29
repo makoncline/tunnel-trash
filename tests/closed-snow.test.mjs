@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "node:http";
-import { assetUrl, conditionsFreshness, denverDateString, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportStake, stakeContradictsReport, stakeShowsUnreportedSnow } from "../src/lib/closed-snow.ts";
+import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportOf, reportStake, stakeContradictsReport, stakeShowsUnreportedSnow } from "../src/lib/closed-snow.ts";
 import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 import { briefSchema } from "../src/lib/closed-snow-brief.ts";
@@ -123,6 +123,64 @@ test("Fresh ranks positive reports, snowy morning stakes, then zero reports", ()
     ),
     false,
   );
+  // Daytime snow with <2" overnight does not flag a bare morning stake after a 4 PM clear
+  assert.equal(
+    stakeContradictsReport({ min: 7, max: 7 }, stake("none"), { min: 1, max: 1 }),
+    false,
+  );
+  assert.equal(
+    freshSnowRank({ min: 7, max: 7 }, stake("none"), { min: 1, max: 1 }),
+    8,
+  );
+  // >=2" overnight or no overnight field still flags an uncleared bare morning stake
+  assert.equal(
+    stakeContradictsReport({ min: 5, max: 5 }, stake("none"), { min: 5, max: 5 }),
+    true,
+  );
+  assert.equal(
+    stakeContradictsReport({ min: 5, max: 5 }, stake("none"), null),
+    true,
+  );
+});
+
+test("resort cards lead with 24-hour snow and fall back to overnight when 24h is absent", () => {
+  const resort = (id, { overnightLabel = "Overnight", status = "current", overnight = null, snow24 = null } = {}) => ({
+    resortId: id,
+    overnightLabel,
+    report: {
+      status,
+      data: status === "unavailable" ? null : { overnight, snow24 },
+    },
+  });
+
+  // Copper daytime storm (7" 24h, 1" overnight) leads with 24h snow
+  const copper = resort("copper", { overnight: { min: 1, max: 1 }, snow24: { min: 7, max: 7 } });
+  assert.deepEqual(freshSnowOf(copper), { min: 7, max: 7 });
+  assert.equal(freshLabelOf(copper), "24 hr");
+
+  // Overlap-corrected Vail Resorts lead with their reconciled 24h totals
+  const vail = resort("vail", { overnightLabel: "Overnight (12 hr)", overnight: { min: 5, max: 5 }, snow24: { min: 5, max: 5 } });
+  const keystone = resort("keystone", { overnightLabel: "Overnight (12 hr)", overnight: { min: 8, max: 8 }, snow24: { min: 8, max: 8 } });
+  const breckenridge = resort("breckenridge", { overnightLabel: "Overnight (12 hr)", overnight: { min: 8, max: 8 }, snow24: { min: 8, max: 8 } });
+  const beaverCreek = resort("beaver-creek", { overnightLabel: "Overnight (12 hr)", overnight: { min: 1, max: 1 }, snow24: { min: 1, max: 1 } });
+  for (const [entry, expected] of [[vail, 5], [keystone, 8], [breckenridge, 8], [beaverCreek, 1]]) {
+    assert.deepEqual(freshSnowOf(entry), { min: expected, max: expected });
+    assert.equal(freshLabelOf(entry), "24 hr");
+  }
+
+  // Ranking puts Copper (7") ahead of Vail (5") and behind Keystone/Breckenridge (8")
+  const ranked = [vail, beaverCreek, copper, keystone, breckenridge]
+    .sort((a, b) => freshSnowRank(freshSnowOf(b), undefined, reportOf(b)?.overnight) - freshSnowRank(freshSnowOf(a), undefined, reportOf(a)?.overnight));
+  assert.deepEqual(ranked.map((r) => r.resortId), ["keystone", "breckenridge", "copper", "vail", "beaver-creek"]);
+
+  // Falls back to overnight when snow24 is missing; ignores stale reports
+  const overnightOnly = resort("winter-park", { overnightLabel: "Since lifts closed", overnight: { min: 3, max: 3 }, snow24: null });
+  assert.deepEqual(freshSnowOf(overnightOnly), { min: 3, max: 3 });
+  assert.equal(freshLabelOf(overnightOnly), "Since lifts closed");
+
+  const stale = resort("copper", { status: "stale", overnight: { min: 1, max: 1 }, snow24: { min: 7, max: 7 } });
+  assert.equal(freshSnowOf(stale), null);
+  assert.equal(freshLabelOf(stale), "24 hr");
 });
 
 // The conditions golden is a real Nov 16 export from the producer's conditions view.
