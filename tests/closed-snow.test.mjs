@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "node:http";
-import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportOf, reportStake, stakeContradictsReport, stakeShowsUnreportedSnow } from "../src/lib/closed-snow.ts";
+import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportedSnowByDate, reportOf, reportStake, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
 import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 import { briefSchema } from "../src/lib/closed-snow-brief.ts";
@@ -495,4 +495,111 @@ test("PWA version check bounds automatic reloads, retries after cooldown, and bu
     hadManualRefresh: true,
     failedExpectedBuild: "dpl_2",
   });
+});
+
+test("reportedSnowByDate keeps main cards, history, and detail forecast chart aligned on 24h totals", () => {
+  const bareCamera = {
+    observationId: "obs-bare",
+    morning: { date: "2026-11-29", basis: "at-opening" },
+    snowBand: { band: "none", observationId: "obs-bare", capturedAt: "2026-11-29T13:00:00.000Z" },
+    details: { clearing: { status: "not-observed" } },
+  };
+  const makeResort = ({ snow24, overnight, skiDayDate = "2026-11-29", history = [] }) => ({
+    skiDay: { date: skiDayDate },
+    overnightLabel: "Overnight",
+    report: {
+      status: "current",
+      data: {
+        snow24,
+        overnight,
+        reportedAt: "2026-11-29T12:05:00.000Z",
+      },
+    },
+    history,
+  });
+
+  // Daytime storm (Copper: 7" 24h, 1" overnight): detail chart and main card both get 7", and bare overnight stake does not suppress it
+  const copper = makeResort({
+    snow24: { min: 7, max: 7 },
+    overnight: { min: 1, max: 1 },
+    skiDayDate: "2026-11-30", // post-closing rollover still keeps Nov 29 as the current report day
+    history: [
+      { date: "2026-11-28", snow24: { min: 6, max: 6 }, overnight: { min: 1, max: 1 }, stake: { snowBand: "none", clearing: null } },
+      { date: "2026-11-29", snow24: { min: 7, max: 7 }, overnight: { min: 1, max: 1 }, stake: null },
+    ],
+  });
+  const copperDays = reportedSnowByDate(copper, "2026-11-29", bareCamera);
+  assert.deepEqual(copperDays.get("2026-11-29")?.trustedDepth, { min: 7, max: 7 });
+  assert.equal(copperDays.get("2026-11-29")?.stakeBare, false);
+  assert.deepEqual(copperDays.get("2026-11-28")?.trustedDepth, { min: 6, max: 6 });
+  assert.equal(copperDays.get("2026-11-28")?.stakeBare, false);
+  assert.deepEqual(copperDays.get("2026-11-29")?.depth, freshSnowOf(copper));
+
+  // 24h-only resort (A-Basin: 9" 24h, null overnight)
+  const abasin = makeResort({
+    snow24: { min: 9, max: 9 },
+    overnight: null,
+    history: [
+      { date: "2026-11-28", snow24: { min: 4, max: 4 }, overnight: null, stake: null },
+      { date: "2026-11-29", snow24: { min: 9, max: 9 }, overnight: null, stake: null },
+    ],
+  });
+  const abasinDays = reportedSnowByDate(abasin, "2026-11-29");
+  assert.deepEqual(abasinDays.get("2026-11-29")?.trustedDepth, { min: 9, max: 9 });
+  assert.deepEqual(abasinDays.get("2026-11-28")?.trustedDepth, { min: 4, max: 4 });
+
+  // Contradicted overnight report: morning camera bare stake suppresses trustedDepth on both screens
+  const contradicted = makeResort({
+    snow24: { min: 4, max: 4 },
+    overnight: { min: 4, max: 4 },
+    history: [
+      { date: "2026-11-29", snow24: { min: 4, max: 4 }, overnight: { min: 4, max: 4 }, stake: null },
+    ],
+  });
+  const contradictedDays = reportedSnowByDate(contradicted, "2026-11-29", bareCamera);
+  assert.equal(contradictedDays.get("2026-11-29")?.stakeBare, true);
+  assert.equal(contradictedDays.get("2026-11-29")?.trustedDepth, null);
+  assert.deepEqual(contradictedDays.get("2026-11-29")?.depth, { min: 4, max: 4 });
+});
+
+test("upcomingForecastWindow shares exact 7-day forecast dates and totals across main and detail views", () => {
+  const fullResort = {
+    resortId: "copper",
+    name: "Copper Mountain",
+    runs: [{
+      date: "2026-11-29",
+      initializedAt: "2026-11-29T11:36:00.000Z",
+      days: [
+        { date: "2026-11-29", night: null, day: 0 },
+        { date: "2026-11-30", night: 0, day: 0 },
+        { date: "2026-12-01", night: 0.1, day: 0 },
+        { date: "2026-12-02", night: 0, day: 0 },
+        { date: "2026-12-03", night: 1.2, day: 0 },
+        { date: "2026-12-04", night: 0, day: 0 },
+        { date: "2026-12-05", night: 0.3, day: 0.2 },
+        { date: "2026-12-06", night: 1.7, day: 0.7 },
+        { date: "2026-12-07", night: 5.0, day: 5.0 },
+      ],
+    }],
+  };
+  const win = upcomingForecastWindow(fullResort, "2026-11-29", 7);
+  assert.equal(win.days.length, 7);
+  assert.equal(win.days[0].date, "2026-11-30");
+  assert.equal(win.days[6].date, "2026-12-06");
+  assert.equal(win.complete, true);
+  assert.equal(Number(win.total.toFixed(1)), 4.2);
+
+  // Missing a day leaves total null instead of shifting in day +8
+  const gapped = {
+    ...fullResort,
+    runs: [{
+      ...fullResort.runs[0],
+      days: fullResort.runs[0].days.filter((d) => d.date !== "2026-12-02"),
+    }],
+  };
+  const gappedWin = upcomingForecastWindow(gapped, "2026-11-29", 7);
+  assert.equal(gappedWin.days[2].date, "2026-12-02");
+  assert.equal(gappedWin.days[2].entry, null);
+  assert.equal(gappedWin.complete, false);
+  assert.equal(gappedWin.total, null);
 });

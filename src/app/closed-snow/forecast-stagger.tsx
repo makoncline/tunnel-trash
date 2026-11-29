@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   denverDateString,
-  stakeContradictsReport,
+  offsetDate,
+  reportedSnowByDate,
+  upcomingForecastWindow,
+  type Camera,
   type ResortConditions,
 } from "@/lib/closed-snow";
 import type { ForecastDay, ResortForecast } from "@/lib/closed-snow-forecast";
@@ -14,12 +17,6 @@ const weekdayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   weekday: "short",
 });
-
-function offsetDate(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-}
 
 function dayDiff(fromDate: string, toDate: string): number {
   return Math.round(
@@ -225,10 +222,12 @@ function NestedDayBars({
 export function ForecastStagger({
   resort,
   forecast,
+  morningCamera,
   now,
 }: {
   resort: ResortConditions;
   forecast: ResortForecast | null;
+  morningCamera?: Camera;
   now: number;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -282,33 +281,15 @@ export function ForecastStagger({
   }, [todayDate]);
 
   const actualByDate = useMemo(() => {
+    const reported = reportedSnowByDate(resort, todayDate, morningCamera);
     const map = new Map<string, { min: number; max: number }>();
-    for (const day of resort.history) {
-      const depth = day.overnight ?? day.snow24;
-      if (!depth) continue;
-      if (stakeContradictsReport(depth, day.stake ?? undefined)) continue;
-      map.set(day.date, { min: depth.min, max: depth.max });
-    }
-    if (
-      resort.skiDay.date === todayDate &&
-      resort.report.status === "current" &&
-      resort.report.data?.overnight
-    ) {
-      const todayHist = resort.history.find((day) => day.date === todayDate);
-      if (
-        !stakeContradictsReport(
-          resort.report.data.overnight,
-          todayHist?.stake ?? undefined,
-        )
-      ) {
-        map.set(todayDate, {
-          min: resort.report.data.overnight.min,
-          max: resort.report.data.overnight.max,
-        });
+    for (const [date, day] of reported) {
+      if (day.trustedDepth) {
+        map.set(date, { min: day.trustedDepth.min, max: day.trustedDepth.max });
       }
     }
     return map;
-  }, [resort, todayDate]);
+  }, [resort, todayDate, morningCamera]);
 
   const runs = useMemo(() => {
     const source = forecast?.runs ?? [];
@@ -342,31 +323,26 @@ export function ForecastStagger({
     return Math.ceil(peak);
   }, [runs, columns]);
 
+  const upcomingWindow = useMemo(
+    () => upcomingForecastWindow(forecast, todayDate, 7),
+    [forecast, todayDate],
+  );
+
   const totals = useMemo(() => {
-    const topRun = runs[0];
     let pastTotal = 0;
     let pastComplete = true;
-    let futureTotal = 0;
-    let futureComplete = !!topRun;
     for (const col of columns) {
       if (col.past) {
         const depth = actualByDate.get(col.date);
         if (!depth) pastComplete = false;
         else pastTotal += depth.max;
-      } else if (!col.today && topRun) {
-        const entry = topRun.daysByDate.get(col.date);
-        if (entry?.night == null || entry.day == null) {
-          futureComplete = false;
-        } else {
-          futureTotal += entry.night + entry.day;
-        }
       }
     }
     return {
       pastTotal: pastComplete ? pastTotal : null,
-      futureTotal: futureComplete ? futureTotal : null,
+      futureTotal: upcomingWindow.total,
     };
-  }, [runs, columns, actualByDate]);
+  }, [columns, actualByDate, upcomingWindow]);
 
   if (!runs.length) return null;
 
@@ -426,7 +402,7 @@ export function ForecastStagger({
     if (selectedCol.past) {
       const actual = actualByDate.get(selectedCol.date) ?? null;
       return {
-        primary: `${selectedCol.shortLabel} · Reported ${formatReportedDepth(actual)}`,
+        primary: `${selectedCol.shortLabel} · Reported 24h ${formatReportedDepth(actual)}`,
         trend: trendSuffix,
       };
     }
@@ -434,7 +410,7 @@ export function ForecastStagger({
       const actual = actualByDate.get(selectedCol.date) ?? null;
       const dayVal = topRun.daysByDate.get(selectedCol.date)?.day ?? null;
       return {
-        primary: `${selectedCol.shortLabel} · Rep ${formatReportedDepth(actual)} · D ${formatExactInches(dayVal)}`,
+        primary: `${selectedCol.shortLabel} · Reported 24h ${formatReportedDepth(actual)} · D ${formatExactInches(dayVal)}`,
         trend: trendSuffix,
       };
     }
@@ -460,7 +436,7 @@ export function ForecastStagger({
         <div className={styles.legend} aria-hidden="true">
           <span className={styles.legendItem}>
             <span className={`${styles.dot} ${styles.dotActual}`} />
-            Reported
+            Reported 24h
           </span>
           <span className={styles.legendItem}>
             <span className={`${styles.dot} ${styles.dotForecast}`} />
@@ -603,7 +579,7 @@ export function ForecastStagger({
                 >
                   {col.today && (
                     <div className={styles.todayPairLabels} aria-hidden="true">
-                      <span>N</span>
+                      <span>R</span>
                       <span>D</span>
                     </div>
                   )}
@@ -750,7 +726,7 @@ export function ForecastStagger({
           ) : (
             <span />
           )}
-          <span className={styles.keyText}>N 4p–9a · D 9a–4p</span>
+          <span className={styles.keyText}>R 24h · N 4p–9a · D 9a–4p</span>
         </div>
       </div>
     </div>
