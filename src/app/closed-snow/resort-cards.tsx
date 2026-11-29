@@ -40,17 +40,21 @@ import {
   isSameCapture,
   loadTimeline,
   matchingSnowBand,
+  reportedSnowByDate,
+  reportedSnowForDay,
   reportOf,
   reportStake,
   snowBandLabel,
   stakeContradictsReport,
   stakeShowsUnreportedSnow,
+  upcomingForecastWindow,
   type Camera,
   type Clip,
   type ClipTimeline,
   type Conditions,
   type Depth,
   type Feed,
+  type ReportedSnowDay,
   type ResortConditions,
 } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
@@ -849,16 +853,18 @@ const valueFitsInBar = 0.55;
 
 function DayButton({
   day,
+  reported,
   scale,
   onOpen,
 }: {
   day: Day;
+  reported: ReportedSnowDay;
   scale: number;
   onOpen: (button: HTMLButtonElement) => void;
 }) {
   const weekday = new Date(`${day.date}T12:00:00Z`).getUTCDay();
-  const snow = day.snow24;
-  const bare = stakeContradictsReport(snow, day.stake ?? undefined, day.overnight);
+  const snow = reported.depth;
+  const bare = reported.stakeBare;
   const inside = !bare && snow !== null && snow.min / scale >= valueFitsInBar;
   return (
     <button
@@ -908,12 +914,6 @@ const formatPeriodLabel = (label: string) =>
   label.replace(/^prev\s+(\d+)$/i, "Prior $1 days");
 
 const forecastCardBarMaxPx = 12;
-
-function offsetDate(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-}
 
 function formatForecastInches(total: number): string {
   if (total < 0.45) return "0″";
@@ -1068,27 +1068,18 @@ function ResortCard({
   const period = resort.periods[0];
   const today = resort.history.at(-1)!;
   const todayDate = denverDateString(now);
-  const latestRun = resortForecast?.runs[0] ?? null;
-  const forecastDays = latestRun
-    ? Array.from({ length: 7 }, (_, index) => {
-        const date = offsetDate(todayDate, index + 1);
-        const entry = latestRun.days.find((d) => d.date === date) ?? null;
-        return { date, entry };
-      })
-    : [];
-  const forecastComplete =
-    forecastDays.length > 0 &&
-    forecastDays.every(({ entry }) => entry?.night != null && entry.day != null);
-  const forecastTotal = forecastComplete
-    ? forecastDays.reduce(
-        (sum, item) => sum + (item.entry!.night ?? 0) + (item.entry!.day ?? 0),
-        0,
-      )
-    : null;
+  const reportedDays = reportedSnowByDate(resort, todayDate, morningView?.camera);
+  const { days: forecastDays, total: forecastTotal } = upcomingForecastWindow(
+    resortForecast,
+    todayDate,
+    7,
+  );
   const fresh = freshSnowOf(resort);
   const freshLabel = freshLabelOf(resort);
   const verdictStake = reportStake(resort, morningView?.camera);
-  const stakeBare = stakeContradictsReport(fresh, verdictStake, report?.overnight);
+  const stakeBare =
+    reportedDays.get(todayDate)?.stakeBare ??
+    stakeContradictsReport(fresh, verdictStake, report?.overnight);
   const stakeSnow = stakeShowsUnreportedSnow(fresh, verdictStake);
   const reportedAt = resort.report.data?.reportedAt ?? null;
   const reportStatus =
@@ -1220,6 +1211,7 @@ function ResortCard({
                   <DayButton
                     key={day.date}
                     day={day}
+                    reported={reportedDays.get(day.date) ?? reportedSnowForDay(resort, day, todayDate, morningView?.camera)}
                     scale={scale}
                     onOpen={(button) => openDay(day, button)}
                   />
@@ -1406,6 +1398,7 @@ function DriveSparkline({ drive }: { drive: DriveInfo }) {
 
 function MoreDetails({
   resort,
+  morningCamera,
   roadEntry,
   forecast,
   originName,
@@ -1414,6 +1407,7 @@ function MoreDetails({
   recordAction,
 }: {
   resort: ResortConditions;
+  morningCamera?: Camera;
   roadEntry: ResortRoadEntry | null;
   forecast: ResortForecast | null;
   originName: string;
@@ -1421,6 +1415,8 @@ function MoreDetails({
   openDay: (day: Day) => void;
   recordAction: RecordAnalyticsAction;
 }) {
+  const todayDate = denverDateString(now);
+  const reportedDays = reportedSnowByDate(resort, todayDate, morningCamera);
   const report = resort.report.data;
   const saved = resort.report.status !== "current";
   const snowpack = resort.snowpack.data;
@@ -1504,7 +1500,12 @@ function MoreDetails({
       </section>
       {forecast && forecast.runs.length > 0 && (
         <section className={styles.section} aria-label="Snow forecast">
-          <ForecastStagger resort={resort} forecast={forecast} now={now} />
+          <ForecastStagger
+            resort={resort}
+            forecast={forecast}
+            morningCamera={morningCamera}
+            now={now}
+          />
         </section>
       )}
       {(drive !== null || (road !== null && (road.surface !== "unknown" || road.alerts.length > 0))) && (
@@ -1593,13 +1594,17 @@ function MoreDetails({
         <h4>Daily 24h snow</h4>
         <ul className={styles.dayList}>
           {[...resort.history].reverse().map((day) => {
-            const bare = stakeContradictsReport(day.snow24, day.stake ?? undefined, day.overnight);
+            const reported =
+              reportedDays.get(day.date) ??
+              reportedSnowForDay(resort, day, todayDate, morningCamera);
+            const snow = reported.depth;
+            const bare = reported.stakeBare;
             return (
               <li key={day.date}>
                 <button
                   type="button"
                   className={styles.dayRow}
-                  aria-label={`${longDate(day.date)}: ${missingInches(day.snow24)} reported${bare ? " (stake looked bare)" : ""}. ${day.stake ? "Open saved stake image." : "No saved stake image."}`}
+                  aria-label={`${longDate(day.date)}: ${missingInches(snow)} reported${bare ? " (stake looked bare)" : ""}. ${day.stake ? "Open saved stake image." : "No saved stake image."}`}
                   onClick={() => openDay(day)}
                 >
                   <span>{dayName(day.date)}</span>
@@ -1607,12 +1612,12 @@ function MoreDetails({
                     className={
                       bare
                         ? styles.contradicted
-                        : day.snow24
+                        : snow
                           ? undefined
                           : styles.muted
                     }
                   >
-                    {day.snow24 ? inches(day.snow24) : "—"}
+                    {snow ? inches(snow) : "—"}
                   </strong>
                   <span className={styles.muted}>
                     {day.stake
@@ -1656,12 +1661,14 @@ function MoreDetails({
 function DayDetails({
   resort,
   day,
+  morningCamera,
   reference,
   now,
   onBack,
 }: {
   resort: ResortConditions;
   day: Day;
+  morningCamera?: Camera;
   reference?: Camera["clearedReference"];
   now: number;
   onBack?: () => void;
@@ -1669,6 +1676,7 @@ function DayDetails({
   const stake = day.stake;
   const archive = day.snow24Source;
   const reportedAt = archive ? archive.reportedAt : day.reportedAt;
+  const reported = reportedSnowForDay(resort, day, denverDateString(now), morningCamera);
   return (
     <>
       {onBack && (
@@ -1679,7 +1687,7 @@ function DayDetails({
         </nav>
       )}
       <Note>
-        {day.snow24 ? `${inches(day.snow24)} reported in 24h` : "No 24h report"}
+        {reported.depth ? `${inches(reported.depth)} reported in 24h` : "No 24h report"}
         {reportedAt && ` · ${shortStamp(reportedAt, now)}`}
         {archive && <> · <Source href={archive.url}>{archive.name} ↗</Source></>}
       </Note>
@@ -1908,14 +1916,11 @@ export function ResortCards({
     Math.ceil(
       Math.max(
         0,
-        ...(forecast?.resorts ?? []).flatMap((entry) => {
-          const latest = entry.runs[0];
-          if (!latest) return [];
-          return latest.days
-            .filter((day) => day.date > todayDate)
-            .slice(0, 7)
-            .map((day) => (day.night ?? 0) + (day.day ?? 0));
-        }),
+        ...(forecast?.resorts ?? []).flatMap((entry) =>
+          upcomingForecastWindow(entry, todayDate, 7).days.map(
+            ({ entry: day }) => (day?.night ?? 0) + (day?.day ?? 0),
+          ),
+        ),
       ),
     ),
   );
@@ -1927,10 +1932,9 @@ export function ResortCards({
         ...conditions.entries.flatMap((resort) =>
           resort.history
             .slice(0, -1)
-            .map((day) =>
-              stakeContradictsReport(day.snow24, day.stake ?? undefined, day.overnight)
-                ? 0
-                : (day.snow24?.max ?? 0),
+            .map(
+              (day) =>
+                reportedSnowForDay(resort, day, todayDate).trustedDepth?.max ?? 0,
             ),
         ),
       ),
@@ -2052,6 +2056,7 @@ export function ResortCards({
                   key={dialogResort.resortId}
                   resort={dialogResort}
                   day={dialogDay}
+                  morningCamera={leadView(dialogResort, morning)?.camera}
                   reference={reference}
                   now={now}
                   onBack={dialog?.fromDetails ? () => setDialog({ resortId: dialogResort.resortId, date: null }) : undefined}
@@ -2059,6 +2064,7 @@ export function ResortCards({
               ) : (
                 <MoreDetails
                   resort={dialogResort}
+                  morningCamera={leadView(dialogResort, morning)?.camera}
                   roadEntry={roadById.get(dialogResort.resortId) ?? null}
                   forecast={forecastById.get(dialogResort.resortId) ?? null}
                   originName={originName}

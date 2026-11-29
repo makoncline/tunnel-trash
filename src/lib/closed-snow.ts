@@ -526,6 +526,76 @@ export function freshSnowRank(
 }
 
 export type ResortConditions = z.infer<typeof conditionsEntrySchema>;
+export type HistoryDay = ResortConditions["history"][number];
+export type ReportedSnowDay = {
+  date: string;
+  depth: Depth | null;
+  overnight: Depth | null;
+  stakeBare: boolean;
+  trustedDepth: Depth | null;
+};
+
+export function reportedSnowForDay(
+  resort: ResortConditions,
+  day: HistoryDay,
+  todayDate: string,
+  morningCamera?: Camera,
+): ReportedSnowDay {
+  const report = reportOf(resort);
+  const reportDate = report?.reportedAt
+    ? denverDateString(Date.parse(report.reportedAt))
+    : resort.skiDay.date;
+  const isCurrentReportDay = report !== null && day.date === reportDate;
+  const depth = isCurrentReportDay
+    ? freshSnowOf(resort)
+    : (day.snow24 ?? day.overnight ?? null);
+  const overnight =
+    (isCurrentReportDay
+      ? (report.overnight ?? day.overnight)
+      : day.overnight) ?? null;
+  const stake = isCurrentReportDay
+    ? reportStake(resort, morningCamera)
+    : (day.stake ?? undefined);
+  const stakeBare = stakeContradictsReport(depth, stake, overnight);
+  return {
+    date: day.date,
+    depth,
+    overnight,
+    stakeBare,
+    trustedDepth: stakeBare ? null : depth,
+  };
+}
+
+export function reportedSnowByDate(
+  resort: ResortConditions,
+  todayDate: string,
+  morningCamera?: Camera,
+): Map<string, ReportedSnowDay> {
+  const map = new Map<string, ReportedSnowDay>();
+  for (const day of resort.history) {
+    map.set(day.date, reportedSnowForDay(resort, day, todayDate, morningCamera));
+  }
+  const report = reportOf(resort);
+  if (report) {
+    const reportDate = report.reportedAt
+      ? denverDateString(Date.parse(report.reportedAt))
+      : resort.skiDay.date;
+    if (reportDate === todayDate && !map.has(todayDate)) {
+      const depth = freshSnowOf(resort);
+      const stake = reportStake(resort, morningCamera);
+      const stakeBare = stakeContradictsReport(depth, stake, report.overnight);
+      map.set(todayDate, {
+        date: todayDate,
+        depth,
+        overnight: report.overnight,
+        stakeBare,
+        trustedDepth: stakeBare ? null : depth,
+      });
+    }
+  }
+  return map;
+}
+
 export type Conditions = {
   date: string | null;
   builtAt: string | null;
@@ -543,6 +613,61 @@ const denverDate = new Intl.DateTimeFormat("en-CA", {
 
 export function denverDateString(at: number) {
   return denverDate.format(at);
+}
+
+export function offsetDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export type ForecastDayLike = {
+  date: string;
+  night: number | null;
+  day: number | null;
+};
+
+export type ForecastRunLike<D extends ForecastDayLike = ForecastDayLike> = {
+  date: string;
+  initializedAt: string;
+  days: readonly D[];
+};
+
+export type ResortForecastLike<D extends ForecastDayLike = ForecastDayLike> = {
+  runs: readonly ForecastRunLike<D>[];
+};
+
+export type UpcomingForecastWindow<D extends ForecastDayLike = ForecastDayLike> = {
+  run: ForecastRunLike<D> | null;
+  days: { date: string; entry: D | null }[];
+  complete: boolean;
+  total: number | null;
+};
+
+export function upcomingForecastWindow<D extends ForecastDayLike>(
+  resortForecast: ResortForecastLike<D> | null | undefined,
+  todayDate: string,
+  dayCount = 7,
+): UpcomingForecastWindow<D> {
+  const run = resortForecast?.runs[0] ?? null;
+  if (!run) {
+    return { run: null, days: [], complete: false, total: null };
+  }
+  const byDate = new Map(run.days.map((day) => [day.date, day]));
+  const days = Array.from({ length: dayCount }, (_, index) => {
+    const date = offsetDate(todayDate, index + 1);
+    return { date, entry: byDate.get(date) ?? null };
+  });
+  const complete = days.every(
+    ({ entry }) => entry?.night != null && entry.day != null,
+  );
+  const total = complete
+    ? days.reduce(
+        (sum, { entry }) => sum + (entry!.night ?? 0) + (entry!.day ?? 0),
+        0,
+      )
+    : null;
+  return { run, days, complete, total };
 }
 
 export const CONDITIONS_DELAY_MS = 15 * 60_000;
