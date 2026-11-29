@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   denverDateString,
-  freshSnowOf,
-  reportOf,
   stakeContradictsReport,
   type ResortConditions,
 } from "@/lib/closed-snow";
@@ -286,24 +284,26 @@ export function ForecastStagger({
   const actualByDate = useMemo(() => {
     const map = new Map<string, { min: number; max: number }>();
     for (const day of resort.history) {
-      const depth = day.snow24 ?? day.overnight ?? null;
+      const depth = day.overnight ?? day.snow24;
       if (!depth) continue;
-      if (stakeContradictsReport(depth, day.stake ?? undefined, day.overnight)) continue;
+      if (stakeContradictsReport(depth, day.stake ?? undefined)) continue;
       map.set(day.date, { min: depth.min, max: depth.max });
     }
-    const todayDepth = freshSnowOf(resort);
-    if (resort.skiDay.date === todayDate && todayDepth) {
+    if (
+      resort.skiDay.date === todayDate &&
+      resort.report.status === "current" &&
+      resort.report.data?.overnight
+    ) {
       const todayHist = resort.history.find((day) => day.date === todayDate);
       if (
         !stakeContradictsReport(
-          todayDepth,
+          resort.report.data.overnight,
           todayHist?.stake ?? undefined,
-          reportOf(resort)?.overnight,
         )
       ) {
         map.set(todayDate, {
-          min: todayDepth.min,
-          max: todayDepth.max,
+          min: resort.report.data.overnight.min,
+          max: resort.report.data.overnight.max,
         });
       }
     }
