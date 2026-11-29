@@ -476,13 +476,31 @@ export function reportStake(
   return morningCamera;
 }
 
+export function reportOf(resort: ResortConditions) {
+  return resort.report.status === "current" ? resort.report.data : null;
+}
+
+export function freshSnowOf(resort: ResortConditions): Depth | null {
+  const report = reportOf(resort);
+  return report?.snow24 ?? report?.overnight ?? null;
+}
+
+export function freshLabelOf(resort: ResortConditions): string {
+  const report = reportOf(resort);
+  if (report?.snow24) return "24 hr";
+  if (report?.overnight) return resort.overnightLabel;
+  return "24 hr";
+}
+
 export function stakeContradictsReport(
   fresh: Depth | null,
   stake?: StakeEvidence,
+  overnight?: Depth | null,
 ) {
+  const stakeExpected = overnight ?? fresh;
   const verdict = stakeVerdict(stake);
   return (
-    (fresh?.max ?? 0) >= 2 &&
+    (stakeExpected?.max ?? 0) >= 2 &&
     verdict?.band === "none" &&
     !verdict.cleared
   );
@@ -496,8 +514,12 @@ export function stakeShowsUnreportedSnow(
   return fresh !== null && fresh.max === 0 && hasStakeSnow(band);
 }
 
-export function freshSnowRank(fresh: Depth | null, stake?: StakeEvidence) {
-  if (stakeContradictsReport(fresh, stake)) return 0;
+export function freshSnowRank(
+  fresh: Depth | null,
+  stake?: StakeEvidence,
+  overnight?: Depth | null,
+) {
+  if (stakeContradictsReport(fresh, stake, overnight)) return 0;
   if (fresh) return fresh.max > 0 ? 1 + fresh.max : 0;
   const band = stakeVerdict(stake)?.band;
   return band ? snowBandRanks[band] : -1;

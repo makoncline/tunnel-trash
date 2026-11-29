@@ -33,11 +33,14 @@ import {
 import {
   assetUrl,
   denverDateString,
+  freshLabelOf,
+  freshSnowOf,
   freshSnowRank,
   hasStakeSnow,
   isSameCapture,
   loadTimeline,
   matchingSnowBand,
+  reportOf,
   reportStake,
   snowBandLabel,
   stakeContradictsReport,
@@ -217,28 +220,15 @@ function currentView(resortId: string, current: Feed): View | null {
 function cameraStamp(camera: Camera) {
   return `${camera.timeBasis === "unknown" ? "Fetched " : ""}${stamp(camera.capturedAt)}`;
 }
-function reportOf(resort: ResortConditions) {
-  return resort.report.status === "current" ? resort.report.data : null;
-}
 function statusPageUrl(resort: ResortConditions): string {
   const source = resort.operatingStatus.source;
   if (source && !/\/api\//i.test(source)) return source;
   return resort.reportUrl;
 }
-function freshSnowOf(resort: ResortConditions): Depth | null {
-  const report = reportOf(resort);
-  return report?.overnight ?? report?.snow24 ?? null;
-}
-function freshLabelOf(resort: ResortConditions): string {
-  const report = reportOf(resort);
-  if (report?.overnight) return resort.overnightLabel;
-  if (report?.snow24) return "24 hr";
-  return resort.overnightLabel;
-}
 function hasNewSnow(resort: ResortConditions, morningView: View | null): boolean {
   const fresh = freshSnowOf(resort);
   const verdictStake = reportStake(resort, morningView?.camera);
-  if (stakeContradictsReport(fresh, verdictStake)) return false;
+  if (stakeContradictsReport(fresh, verdictStake, reportOf(resort)?.overnight)) return false;
   if (fresh) return fresh.max > 0;
   const band = matchingSnowBand(morningView?.camera)?.band;
   return hasStakeSnow(band);
@@ -868,7 +858,7 @@ function DayButton({
 }) {
   const weekday = new Date(`${day.date}T12:00:00Z`).getUTCDay();
   const snow = day.snow24;
-  const bare = stakeContradictsReport(snow, day.stake ?? undefined);
+  const bare = stakeContradictsReport(snow, day.stake ?? undefined, day.overnight);
   const inside = !bare && snow !== null && snow.min / scale >= valueFitsInBar;
   return (
     <button
@@ -1098,7 +1088,7 @@ function ResortCard({
   const fresh = freshSnowOf(resort);
   const freshLabel = freshLabelOf(resort);
   const verdictStake = reportStake(resort, morningView?.camera);
-  const stakeBare = stakeContradictsReport(fresh, verdictStake);
+  const stakeBare = stakeContradictsReport(fresh, verdictStake, report?.overnight);
   const stakeSnow = stakeShowsUnreportedSnow(fresh, verdictStake);
   const reportedAt = resort.report.data?.reportedAt ?? null;
   const reportStatus =
@@ -1489,8 +1479,8 @@ function MoreDetails({
             <dl className={styles.totals}>
               {(
                 [
-                  [shortWindow(resort.overnightLabel), resort.overnightLabel, report.overnight],
                   ["24h", "24 hours", report.snow24],
+                  [shortWindow(resort.overnightLabel), resort.overnightLabel, report.overnight],
                   ["48h", "48 hours", report.snow48],
                   ["7d", "7 days", report.snow7],
                   ["Base", "Base depth", report.base],
@@ -1603,7 +1593,7 @@ function MoreDetails({
         <h4>Daily 24h snow</h4>
         <ul className={styles.dayList}>
           {[...resort.history].reverse().map((day) => {
-            const bare = stakeContradictsReport(day.snow24, day.stake ?? undefined);
+            const bare = stakeContradictsReport(day.snow24, day.stake ?? undefined, day.overnight);
             return (
               <li key={day.date}>
                 <button
@@ -1848,6 +1838,7 @@ export function ResortCards({
     freshSnowRank(
       freshSnowOf(resort),
       reportStake(resort, leadView(resort, morning)?.camera),
+      reportOf(resort)?.overnight,
     );
   const week = (resort: ResortConditions) =>
     resort.periods[0]?.snow24?.max ?? reportOf(resort)?.snow7?.max ?? -1;
@@ -1937,7 +1928,7 @@ export function ResortCards({
           resort.history
             .slice(0, -1)
             .map((day) =>
-              stakeContradictsReport(day.snow24, day.stake ?? undefined)
+              stakeContradictsReport(day.snow24, day.stake ?? undefined, day.overnight)
                 ? 0
                 : (day.snow24?.max ?? 0),
             ),
