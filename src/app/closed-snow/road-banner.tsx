@@ -13,6 +13,7 @@ const alertClock = new Intl.DateTimeFormat("en-US", {
 const kindLabels: Record<RoadAlert["kind"], string> = {
   closure: "Closure",
   "chain-law": "Chain law",
+  "commercial-chain-law": "Commercial chain law",
   "traction-law": "Traction law",
   incident: "Incident",
 };

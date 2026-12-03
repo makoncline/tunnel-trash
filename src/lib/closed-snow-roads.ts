@@ -22,7 +22,7 @@ const sourceSchema = z
 const alertSchema = z
   .object({
     id: z.string().min(1),
-    kind: z.enum(["closure", "chain-law", "traction-law", "incident"]),
+    kind: z.enum(["closure", "chain-law", "commercial-chain-law", "traction-law", "incident"]),
     route: z.string(),
     title: z.string(),
     summary: nullableText,
@@ -60,6 +60,7 @@ const roadStateSchema = z
     worstSegment: nullableText,
     tractionLaw: z.boolean(),
     chainLaw: z.boolean(),
+    commercialChainLaw: z.boolean().optional(),
     closed: z.boolean(),
     alerts: z.array(alertSchema),
   })

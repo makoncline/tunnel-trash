@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "node:http";
 import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportedSnowByDate, reportOf, reportStake, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
-import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
+import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, roadsSchema, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 import { briefSchema } from "../src/lib/closed-snow-brief.ts";
 import {
@@ -384,6 +384,10 @@ test("drive trend tiers, CDOT surface cleanup, and alert location helpers", () =
     false,
   );
   assert.equal(
+    isMajorRoadAlert({ ...baseAlert, kind: "commercial-chain-law", title: "Commercial Chain Law Code 18" }),
+    false,
+  );
+  assert.equal(
     isMajorRoadAlert({ ...baseAlert, kind: "chain-law", title: "Chain Law Code 16" }),
     true,
   );
@@ -419,6 +423,36 @@ test("drive trend tiers, CDOT surface cleanup, and alert location helpers", () =
       },
     }),
     "normal",
+  );
+  assert.equal(
+    roadsSchema.safeParse({
+      schemaVersion: 1,
+      generatedAt: recordedBuild,
+      date: "2026-12-03",
+      runId: "run-1",
+      origin: { name: "Denver", latitude: 39.7392, longitude: -104.9903 },
+      sources: {
+        tomtom: { fetchedAt: recordedBuild, lastAttemptAt: recordedBuild, error: null },
+        cotrip: { fetchedAt: recordedBuild, lastAttemptAt: recordedBuild, error: null },
+      },
+      corridorAlerts: [{ ...baseAlert, kind: "commercial-chain-law", title: "Commercial Chain Law Code 18" }],
+      resorts: [{
+        resortId: "vail",
+        name: "Vail",
+        drive: null,
+        road: {
+          surface: "icy",
+          worstCondition: "8 - icy",
+          worstSegment: "Vail Pass",
+          tractionLaw: true,
+          chainLaw: false,
+          commercialChainLaw: true,
+          closed: false,
+          alerts: [{ ...baseAlert, kind: "commercial-chain-law", title: "Commercial Chain Law Code 18" }],
+        },
+      }],
+    }).success,
+    true,
   );
 });
 
