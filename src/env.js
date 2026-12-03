@@ -19,7 +19,7 @@ export const env = createEnv({
   client: {
     // NEXT_PUBLIC_CLIENTVAR: z.string(),
     NEXT_PUBLIC_STRIPE_PAYMENT_LINK: z.string().optional().default(""),
-    NEXT_PUBLIC_EISENHOWER_PRICE: z.string().optional().default("50"),
+    NEXT_PUBLIC_EISENHOWER_PRICE: z.string().optional().default("40"),
     NEXT_PUBLIC_SHIPPING_PRICE: z.string().optional().default("6"),
   },
 

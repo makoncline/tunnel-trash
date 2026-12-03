@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Image from "next/image";
+import { Analytics } from "@vercel/analytics/next";
 import {
   Accordion,
   AccordionContent,
@@ -8,34 +10,61 @@ import {
 import inventory from "@/lib/inventory.json";
 import SizeSelector from "@/components/SizeSelector";
 import ProductGallery from "@/components/ProductGallery";
+import { env } from "@/env";
+import { SITE_ORIGIN } from "@/lib/agent-ready";
 
-// Create a client component for the Buy button
-import BuyButton from "@/components/BuyButton";
+const productTitle = "Eisenhower Tee - Tunnel Trash";
+const productDescription =
+  "The original Tunnel Trash tee from a Front Range skier. Screen printed on a Comfort Colors 100% cotton pocket tee.";
+const backImage = "/assets/back_large.png";
 
-export const metadata = {
-  title: "Eisenhower Tee - Tunnel Trash",
-  description:
-    "Proudly rep your 'Tunnel Trash' status with our Eisenhower Tee. For every powder chaser who braves the infamous tunnel from Denver to the slopes. 100% cotton, screen printed, and designed for the true Colorado weekend warrior.",
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_ORIGIN),
+  title: productTitle,
+  description: productDescription,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    title: productTitle,
+    description: productDescription,
+    images: [backImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: productTitle,
+    description: productDescription,
+    images: [backImage],
+  },
 };
 
 export default function HomePage() {
-  // Define default values for environment variables
-  const eisenhowerPrice = process.env.NEXT_PUBLIC_EISENHOWER_PRICE ?? "32";
-  const shippingPrice = process.env.NEXT_PUBLIC_SHIPPING_PRICE ?? "6";
-  const stripePaymentLink = process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK ?? "";
-  const inventoryBySize = inventory as Record<
-    "S" | "M" | "L" | "XL" | "XXL",
-    number
-  >;
+  const {
+    NEXT_PUBLIC_EISENHOWER_PRICE: eisenhowerPrice,
+    NEXT_PUBLIC_SHIPPING_PRICE: shippingPrice,
+    NEXT_PUBLIC_STRIPE_PAYMENT_LINK: stripePaymentLink,
+  } = env;
+  const stockTotal = Object.values(inventory).reduce(
+    (sum, count) => sum + count,
+    0,
+  );
   const productImages: Array<{
     src: string;
     alt: string;
     fit?: "contain" | "cover";
   }> = [
     {
-      src: "/assets/back_large.png",
+      src: backImage,
       alt: "Eisenhower Tee - Back graphic",
       fit: "cover",
+    },
+    {
+      src: "/assets/2.jpeg",
+      alt: "Two people wearing Eisenhower Tees, with the back prints visible",
+    },
+    {
+      src: "/assets/1.jpg",
+      alt: "One person wearing an Eisenhower Tee, showing the back print",
     },
     {
       src: "/assets/front_large.png",
@@ -64,16 +93,12 @@ export default function HomePage() {
     },
   ];
 
-  // Product JSON-LD structured data for SEO
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: "Eisenhower Tee - Tunnel Trash",
-    description:
-      "Screen printed on a Comfort Colors 100% Cotton Pocket T-shirt. A shirt celebrating Denver skiers who brave the Eisenhower Tunnel to hit the slopes.",
-    image: productImages.map(
-      (image) => `https://tunneltrash.com${image.src}`
-    ),
+    name: productTitle,
+    description: productDescription,
+    image: productImages.map((image) => `${SITE_ORIGIN}${image.src}`),
     brand: {
       "@type": "Brand",
       name: "Tunnel Trash",
@@ -82,17 +107,21 @@ export default function HomePage() {
       "@type": "Offer",
       price: eisenhowerPrice,
       priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
-      url: "https://tunneltrash.com",
+      availability:
+        stockTotal > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+      url: SITE_ORIGIN,
     },
   };
 
   return (
     <main className="min-h-screen bg-white">
-      {/* Add JSON-LD to the page */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
+        }}
       />
 
       {/* Header */}
@@ -112,16 +141,28 @@ export default function HomePage() {
           <div>
             <ProductGallery
               images={productImages}
-              badgeText="Limited inventory"
+              badgeText={stockTotal > 0 ? `Only ${stockTotal} left` : "Sold out"}
             />
             <p className="mt-3 text-xs text-gray-500">
-              Renders shown. Final print size and placement may vary slightly.
+              Photos 2–3 show real shirts. The other images are renders.
             </p>
           </div>
 
           {/* Product Details */}
           <div className="text-left">
             <h1 className="mb-2 text-3xl font-semibold">Eisenhower Tee</h1>
+            <p className="mb-4 text-sm text-gray-500">
+              The original tee from a Front Range skier. It started with an{" "}
+              <a
+                href="https://www.reddit.com/r/COsnow/comments/1k3o2up/overheard_a_vail_local_brag_about_good_friday_was/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gray-900 underline"
+              >
+                r/COsnow post with 1.1k upvotes
+              </a>
+              .
+            </p>
             <div className="mb-4 flex items-baseline gap-2">
               <p className="text-2xl font-semibold">${eisenhowerPrice}</p>
               <p className="text-sm text-gray-500">
@@ -129,12 +170,15 @@ export default function HomePage() {
               </p>
             </div>
 
-            <SizeSelector inventory={inventoryBySize} />
+            <SizeSelector
+              inventory={inventory}
+              paymentLink={stripePaymentLink}
+              price={eisenhowerPrice}
+            />
 
-            <div className="mb-4 w-full">
-              <BuyButton paymentLink={stripePaymentLink} />
-            </div>
-
+            <p className="mb-3 text-xs text-gray-500">
+              A gift for the I-70 skier in your life. Ships in 3 business days.
+            </p>
             <p className="text-xs text-gray-500">
               Need multiple quantities? Email{" "}
               <a
@@ -207,7 +251,7 @@ export default function HomePage() {
                   <div className="mt-4 border-t pt-4">
                     <h4 className="mb-2 font-medium">Shipping Details</h4>
                     <p className="mb-2">
-                      Shipping is $6 within the United States.
+                      Shipping is ${shippingPrice} within the United States.
                     </p>
                     <p className="mb-3">
                       You&apos;ll receive a shipping confirmation and tracking
@@ -235,6 +279,7 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      <Analytics />
     </main>
   );
 }
