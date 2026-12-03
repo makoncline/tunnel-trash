@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { env } from "@/env";
 import { loadConditions, loadFeed } from "@/lib/closed-snow";
 import { loadBrief } from "@/lib/closed-snow-brief";
 import { loadForecast } from "@/lib/closed-snow-forecast";
@@ -71,7 +72,7 @@ export default async function ClosedSnowPage() {
       loadRoads(fetch, isr),
       loadForecast(fetch, isr),
     ]);
-  const shirtPrice = process.env.NEXT_PUBLIC_EISENHOWER_PRICE ?? "32";
+  const shirtPrice = env.NEXT_PUBLIC_EISENHOWER_PRICE;
   return (
     <SnowCameras
       current={current}
