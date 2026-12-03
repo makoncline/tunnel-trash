@@ -1,23 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import BuyButton from "@/components/BuyButton";
 
-type SizeKey = "S" | "M" | "L" | "XL" | "XXL";
+const sizeLabels = { S: "S", M: "M", L: "L", XL: "XL", XXL: "2XL" } as const;
+const sizes = Object.keys(sizeLabels) as (keyof typeof sizeLabels)[];
+type SizeKey = keyof typeof sizeLabels;
 
 interface SizeSelectorProps {
   inventory: Record<SizeKey, number>;
+  paymentLink: string;
+  price: string;
 }
 
-export default function SizeSelector({ inventory }: SizeSelectorProps) {
-  const sizes: SizeKey[] = ["S", "M", "L", "XL", "XXL"];
+export default function SizeSelector({
+  inventory,
+  paymentLink,
+  price,
+}: SizeSelectorProps) {
   const [selectedSize, setSelectedSize] = useState<SizeKey | null>(null);
+  const [sizeError, setSizeError] = useState(false);
+  const sizeGroup = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="mb-6">
-      <div className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+    <div className="mb-4">
+      <div className="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase">
         Select size
       </div>
-      <div className="grid grid-cols-5 gap-2">
+      <div
+        ref={sizeGroup}
+        role="group"
+        aria-label="Select size"
+        tabIndex={-1}
+        className="grid grid-cols-5 gap-2"
+      >
         {sizes.map((size) => {
           const remaining = inventory[size];
           const isSoldOut = remaining <= 0;
@@ -27,7 +43,10 @@ export default function SizeSelector({ inventory }: SizeSelectorProps) {
             <button
               key={size}
               type="button"
-              onClick={() => setSelectedSize(size)}
+              onClick={() => {
+                setSelectedSize(size);
+                setSizeError(false);
+              }}
               disabled={isSoldOut}
               className={[
                 "relative flex h-12 items-center justify-center rounded border text-sm font-semibold transition",
@@ -38,13 +57,13 @@ export default function SizeSelector({ inventory }: SizeSelectorProps) {
               ].join(" ")}
               aria-pressed={isSelected}
             >
-              <span className={isSoldOut ? "text-gray-300" : ""}>{size}</span>
+              <span>{sizeLabels[size]}</span>
               {isSoldOut ? (
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <span className="h-px w-10/12 -rotate-12 bg-gray-300" />
                 </span>
               ) : (
-                <span className="absolute -right-1.5 -top-1.5 rounded-full border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
+                <span className="absolute -top-1.5 -right-1.5 rounded-full border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
                   {remaining}
                 </span>
               )}
@@ -52,9 +71,23 @@ export default function SizeSelector({ inventory }: SizeSelectorProps) {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-gray-500">
-        Limited inventory. Ships in 3 business days.
+      <p className="mt-2 text-xs text-red-700" role="status">
+        {sizeError ? "Choose a size first" : ""}
       </p>
+      <div className="mt-4">
+        <BuyButton
+          paymentLink={paymentLink}
+          size={selectedSize ? sizeLabels[selectedSize] : null}
+          price={price}
+          onMissingSize={() => {
+            setSizeError(true);
+            const group = sizeGroup.current;
+            const firstSize =
+              group?.querySelector<HTMLButtonElement>("button:enabled");
+            (firstSize ?? group)?.focus();
+          }}
+        />
+      </div>
     </div>
   );
 }

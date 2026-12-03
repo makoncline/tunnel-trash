@@ -614,7 +614,7 @@ export async function renderPageMarkdown(pathname: string): Promise<string> {
     return lines.join("\n");
   }
 
-  const price = process.env.NEXT_PUBLIC_EISENHOWER_PRICE ?? "32";
+  const price = process.env.NEXT_PUBLIC_EISENHOWER_PRICE ?? "40";
   const shipping = process.env.NEXT_PUBLIC_SHIPPING_PRICE ?? "6";
   return [
     searchFrontMatter("Tunnel Trash · Eisenhower Tee & Closed Snow", "/"),

@@ -78,7 +78,7 @@ export default function ProductGallery({
         <CarouselNext className="right-2" />
       </Carousel>
 
-      <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8">
         {images.map((image, index) => {
           const isActive = index === selectedIndex;
 
@@ -98,7 +98,7 @@ export default function ProductGallery({
                   src={image.src}
                   alt={image.alt}
                   fill
-                  sizes="120px"
+                  sizes="(min-width: 640px) 80px, 25vw"
                   className="object-cover"
                 />
               </div>
