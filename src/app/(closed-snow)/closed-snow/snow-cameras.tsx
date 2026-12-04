@@ -12,6 +12,7 @@ import {
   conditionsFreshness,
   denverDateString,
   isSameCapture,
+  skiDayHeading,
   type Conditions,
   type Feed,
 } from "@/lib/closed-snow-display";
@@ -59,12 +60,6 @@ const CameraViewer = dynamic(
 
 const PushAlerts = dynamic(() => import("./push-alerts"), { ssr: false });
 
-const dayFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
 const clockFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
   hour: "numeric",
@@ -99,14 +94,6 @@ function findCamera(feed: Feed, resortId: string) {
       (entry) => entry.cameraId === resortId || entry.stakeId === resortId,
     ) ?? null
   );
-}
-
-function skiDayHeading(date: string | null, now: number) {
-  if (!date) return null;
-  const formatted = dayFormat.format(new Date(`${date}T12:00:00Z`));
-  const today = denverDateString(now);
-  if (date > today) return `Overnight · ${formatted}`;
-  return formatted;
 }
 
 export function SnowCameras({

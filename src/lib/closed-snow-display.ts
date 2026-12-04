@@ -342,6 +342,21 @@ export const CONDITIONS_DELAY_MS = 15 * 60_000;
 export const CONDITIONS_STALE_MS = 60 * 60_000;
 export const SNOW_REPORTS_OFFLINE = "Snow reports are temporarily offline.";
 
+const skiDayHeadingFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+export function skiDayHeading(date: string | null, now: number) {
+  if (!date) return null;
+  const formatted = skiDayHeadingFormat.format(new Date(`${date}T12:00:00Z`));
+  const today = denverDateString(now);
+  if (date > today) return `For ${formatted}`;
+  return formatted;
+}
+
 export function conditionsFreshness(conditions: Conditions, now: number) {
   const age = now - Date.parse(conditions.builtAt ?? "");
   if (!conditions.entries.length || !Number.isFinite(age) || age < -5 * 60_000) {
