@@ -32,7 +32,7 @@ export function ClankBrief({
       {brief && (
         <>
           <div className={styles.clankHeader}>
-            <h2 id="clank-heading">Morning brief</h2>
+            <h2 id="clank-heading">{brief.edition === "evening" ? "Evening brief" : "Morning brief"}</h2>
             <time dateTime={brief.generatedAt}>{time.format(new Date(brief.generatedAt))} MT</time>
           </div>
           {brief.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
@@ -41,7 +41,9 @@ export function ClankBrief({
               {brief.picks.map((pick) => (
                 <li key={`${pick.date}-${pick.kind}-${pick.scope}`}>
                   <strong>
-                    {pick.kind === "watch" ? `${weekday.format(new Date(`${pick.date}T00:00Z`))} watch` : "Today’s pick"}
+                    {pick.kind === "watch" || brief.edition === "evening"
+                      ? `${weekday.format(new Date(`${pick.date}T00:00Z`))} ${pick.kind}`
+                      : "Today’s pick"}
                     {pick.pass ? ` · ${passes[pick.pass]}` : ""}: {pick.resortName}.
                   </strong>{" "}{pick.reason}
                 </li>

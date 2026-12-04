@@ -32,6 +32,7 @@ const modelOutlook = z.object({
 }).strict();
 export const briefSchema = z.object({
   schemaVersion: z.literal(1), date, generatedAt: z.string().datetime(),
+  edition: z.enum(["morning", "evening"]).optional(),
   paragraphs: z.array(text).min(1).max(3),
   picks: z.array(z.object({
     resortId: z.string().regex(/^[a-z]+(?:-[a-z]+)*$/), resortName: text, date,
