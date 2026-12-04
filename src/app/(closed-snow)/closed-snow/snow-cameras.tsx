@@ -153,6 +153,17 @@ export function SnowCameras({
   const lastVersionCheckRef = useRef(0);
   const versionCheckInFlightRef = useRef<Promise<void> | null>(null);
   const [showAlerts, setShowAlerts] = useState(false);
+  const titleTap = useRef({ count: 0, at: 0 });
+  const handleTitleTap = () => {
+    const now = Date.now();
+    const next = now - titleTap.current.at < 2000 ? titleTap.current.count + 1 : 1;
+    if (next >= 5) {
+      titleTap.current = { count: 0, at: 0 };
+      setShowAlerts((open) => !open);
+    } else {
+      titleTap.current = { count: next, at: now };
+    }
+  };
   const [refreshing, setRefreshing] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
@@ -694,7 +705,7 @@ export function SnowCameras({
         )}
       </div>
       <header className={styles.toolbar}>
-        <h1>Closed Snow</h1>
+        <h1 onClick={handleTitleTap}>Closed Snow</h1>
         <div className={styles.toolbarMeta}>
           <div className={styles.toolbarText}>
             {headingDate && <p className={styles.dayContext}>{headingDate}</p>}

@@ -65,7 +65,7 @@ export default function PushAlerts() {
       setCanBadge(typeof navigator.setAppBadge === "function" &&
         typeof navigator.clearAppBadge === "function");
       if (isAppleMobile() && !isStandalone()) {
-        setStatus("Add Closed Snow to your Home Screen, then open it there with ?alerts=1.");
+        setStatus("Add Closed Snow to your Home Screen, then tap “Closed Snow” 5 times there to open push alerts.");
         return;
       }
       if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) {
@@ -98,10 +98,11 @@ export default function PushAlerts() {
         }
         if (controller.signal.aborted) return;
         setPublicKey(applicationServerKey(key));
-        if (!savedId) setStatus("Enable alerts for this device.");
-        setStatus(Notification.permission === "denied"
-          ? "Allow notifications in your browser settings to enable alerts."
-          : "Enable alerts on this device.");
+        if (!savedId) {
+          setStatus(Notification.permission === "denied"
+            ? "Allow notifications in your browser settings to enable alerts."
+            : "Enable alerts on this device.");
+        }
       } catch {
         if (!controller.signal.aborted && !savedId) {
           setStatus("Push alerts are unavailable right now.");
