@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import {
   assetUrl,
   CLOSED_SNOW_ORIGIN,
@@ -690,6 +690,7 @@ export function SnowCameras({
           <button
             type="button"
             className={styles.refreshButton}
+            data-update={pendingUpdateBuild ? "true" : undefined}
             aria-label={pendingUpdateBuild ? "Reload for app update" : "Refresh reports and cameras"}
             title={pendingUpdateBuild ? "App update ready — tap to reload" : "Refresh reports and cameras"}
             onClick={() => {
@@ -697,15 +698,11 @@ export function SnowCameras({
               else void refreshManually();
             }}
           >
-            {pendingUpdateBuild ? (
-              <Download size={13} aria-hidden="true" />
-            ) : (
-              <RefreshCw
-                size={13}
-                className={refreshing ? styles.spinning : undefined}
-                aria-hidden="true"
-              />
-            )}
+            <RefreshCw
+              size={13}
+              className={refreshing ? styles.spinning : undefined}
+              aria-hidden="true"
+            />
           </button>
         </div>
       </header>
