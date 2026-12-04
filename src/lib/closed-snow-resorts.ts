@@ -52,10 +52,12 @@ export function buildResortMetaMap(
 export async function loadResortsMeta(
   request: typeof fetch = fetch,
   cache?: FetchCacheOptions,
+  timeoutMs = 3_000,
 ): Promise<ResortMetaMap> {
   try {
     const response = await request(`${CLOSED_SNOW_ORIGIN}/v1/resorts.json`, {
       headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
       ...(cache ? { next: cache } : { cache: "no-store" }),
     });
     if (!response.ok) return {};

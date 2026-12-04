@@ -124,6 +124,7 @@ export function SnowCameras({
   const [latestBrief, setLatestBrief] = useState(brief);
   const [latestRoads, setLatestRoads] = useState(roads);
   const [latestForecast, setLatestForecast] = useState(forecast);
+  const [latestResortsMeta, setLatestResortsMeta] = useState<ResortMetaMap>(resortsMeta ?? {});
   const [feeds, setFeeds] = useState({ current, morning });
   const [resorts, setResorts] = useState(conditions);
   const [mode, setMode] = useState<CameraMode>("morning");
@@ -301,7 +302,7 @@ export function SnowCameras({
     }
     setRefreshing(!deferredOnly);
     const request = import("./feed-loaders")
-      .then(async ({ loadBrief, loadConditions, loadFeed, loadForecast, loadRoads }) => {
+      .then(async ({ loadBrief, loadConditions, loadFeed, loadForecast, loadResortsMeta, loadRoads }) => {
         const currentRequest = loadFeed("current").then((nextCurrent) => {
           setFeeds((previous) => ({
             ...previous,
@@ -314,7 +315,10 @@ export function SnowCameras({
         const forecastRequest = loadForecast().then((value) => {
           if (value) setLatestForecast(value);
         });
-        const requests = [currentRequest, roadsRequest, forecastRequest];
+        const resortsMetaRequest = loadResortsMeta().then((value) => {
+          if (Object.keys(value).length) setLatestResortsMeta(value);
+        });
+        const requests = [currentRequest, roadsRequest, forecastRequest, resortsMetaRequest];
         if (!deferredOnly) {
           lastFeedCheck.current = Date.now();
           requests.push(
@@ -733,9 +737,9 @@ export function SnowCameras({
         const activeForecast = currentForecast(latestForecast, checkedAt)
           ? latestForecast
           : null;
-        const regionByResort = resortsMeta
+        const regionByResort = Object.keys(latestResortsMeta).length
           ? Object.fromEntries(
-              Object.entries(resortsMeta).map(([id, meta]) => [id, meta.regionId]),
+              Object.entries(latestResortsMeta).map(([id, meta]) => [id, meta.regionId]),
             )
           : undefined;
         return (
@@ -829,7 +833,7 @@ export function SnowCameras({
           weather={activeWeather}
           roads={latestRoads}
           forecast={currentForecast(latestForecast, checkedAt) ? latestForecast : null}
-          resortsMeta={resortsMeta}
+          resortsMeta={latestResortsMeta}
           mode={mode}
           filters={filters}
           onResetFilters={resetFilters}
@@ -849,7 +853,7 @@ export function SnowCameras({
             now={checkedAt}
             weather={activeWeather}
             roads={latestRoads}
-            resortsMeta={resortsMeta}
+            resortsMeta={latestResortsMeta}
             mode={mode}
             overrides={overrides}
             onCardMode={setCardMode}
