@@ -36,7 +36,6 @@ function isRepeatMobileVisit() {
 
 const STRIPE_SUPPORT_URL = "https://profile.stripe.com/@makoncline";
 const VENMO_SUPPORT_URL = "https://venmo.com/u/MakonCline?txn=pay&note=Closed%20Snow";
-const PAYPAL_SUPPORT_URL = "https://www.paypal.com/paypalme/makoncline";
 const X_SUPPORT_URL = "https://x.com/makon___";
 
 function VenmoIcon() {
@@ -55,14 +54,6 @@ function AppleIcon() {
   );
 }
 
-function PayPalIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M19.55 6.83c-.33 2.13-1.44 4.86-4.97 4.86h-1.84a.78.78 0 0 0-.77.66l-.98 6.22a.52.52 0 0 1-.51.43H7.45a.42.42 0 0 1-.41-.49l.22-1.38.62-3.95.04-.23a.78.78 0 0 1 .77-.66h1.84c3.53 0 5.66-1.44 6.38-5.6.03-.18.06-.35.08-.52.45.24.81.57 1.06 1.02.31.54.44 1.23.5 1.64ZM17.6 3.5C16.69 2.46 15.05 2 12.94 2H6.88a.86.86 0 0 0-.85.73L3.51 18.7a.52.52 0 0 0 .51.6h3.74l.94-5.95-.03.19a.86.86 0 0 1 .85-.73h1.77c3.47 0 6.19-1.41 6.98-5.49.02-.12.04-.24.06-.35.24-1.52-.01-2.55-.73-3.47Z" />
-    </svg>
-  );
-}
-
 function XIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -75,7 +66,6 @@ const TIP_PLATFORMS = [
   { id: "venmo", label: "Tip on Venmo (@MakonCline)", title: "Venmo · @MakonCline", href: VENMO_SUPPORT_URL, icon: <VenmoIcon /> },
   { id: "apple-pay", label: "Tip with Apple Pay via Stripe", title: "Apple Pay (Stripe)", href: STRIPE_SUPPORT_URL, icon: <AppleIcon /> },
   { id: "card", label: "Tip by card via Stripe", title: "Card (Stripe)", href: STRIPE_SUPPORT_URL, icon: <CreditCard size={16} aria-hidden="true" /> },
-  { id: "paypal", label: "Tip on PayPal", title: "PayPal", href: PAYPAL_SUPPORT_URL, icon: <PayPalIcon /> },
   { id: "x", label: "Tip on X (@makon___)", title: "X · @makon___", href: X_SUPPORT_URL, icon: <XIcon /> },
 ] as const;
 
