@@ -18,6 +18,7 @@ export function DriveMenu({
   focusFirstItem,
   resortId,
   name,
+  mapsQuery,
   originName,
   now,
   road,
@@ -32,6 +33,7 @@ export function DriveMenu({
   focusFirstItem: boolean;
   resortId: string;
   name: string;
+  mapsQuery?: string;
   originName: string;
   now: number;
   road: ResortRoadEntry["road"] | null;
@@ -88,7 +90,7 @@ export function DriveMenu({
           )}
           <Menu.Item asChild className={styles.driveMenuItem}>
             <a
-              href={appleMapsUrl(resortId, name)}
+              href={appleMapsUrl(resortId, name, mapsQuery)}
               target="_blank"
               rel="noreferrer"
               onClick={() =>
@@ -101,7 +103,7 @@ export function DriveMenu({
           </Menu.Item>
           <Menu.Item asChild className={styles.driveMenuItem}>
             <a
-              href={googleMapsUrl(resortId, name)}
+              href={googleMapsUrl(resortId, name, mapsQuery)}
               target="_blank"
               rel="noreferrer"
               onClick={() =>

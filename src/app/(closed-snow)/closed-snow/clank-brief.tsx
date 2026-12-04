@@ -13,10 +13,12 @@ export function ClankBrief({
   brief,
   forecast,
   pinnedResorts = [],
+  regionByResort,
 }: {
   brief: Brief | null;
   forecast?: ForecastFeed | null;
   pinnedResorts?: readonly string[];
+  regionByResort?: Record<string, string | undefined>;
 }) {
   const forecastOutlook = forecast?.outlook ?? null;
   const briefOutlook = brief?.modelOutlook ?? null;
@@ -77,7 +79,7 @@ export function ClankBrief({
                     </div>
                     {hasRegions && (
                       <p className={styles.modelRegions}>
-                        {orderOutlookRegions(event.regions!, pinnedResorts).map((region, index) => (
+                        {orderOutlookRegions(event.regions!, pinnedResorts, regionByResort).map((region, index) => (
                           <span key={region.id} className={styles.modelRegionItem}>
                             {index > 0 && (
                               <span className={styles.modelRegionSep} aria-hidden="true">

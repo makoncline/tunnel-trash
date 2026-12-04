@@ -157,6 +157,7 @@ function DriveSparkline({ drive }: { drive: DriveInfo }) {
 
 function MoreDetails({
   resort,
+  mapsQuery,
   morningCamera,
   roadEntry,
   forecast,
@@ -166,6 +167,7 @@ function MoreDetails({
   recordAction,
 }: {
   resort: ResortConditions;
+  mapsQuery?: string;
   morningCamera?: Camera;
   roadEntry: ResortRoadEntry | null;
   forecast: ResortForecast | null;
@@ -219,7 +221,7 @@ function MoreDetails({
           </a>
         )}
         <a
-          href={appleMapsUrl(resort.resortId, resort.name)}
+          href={appleMapsUrl(resort.resortId, resort.name, mapsQuery)}
           target="_blank"
           rel="noreferrer"
           onClick={() =>
@@ -229,7 +231,7 @@ function MoreDetails({
           Apple Maps ↗
         </a>
         <a
-          href={googleMapsUrl(resort.resortId, resort.name)}
+          href={googleMapsUrl(resort.resortId, resort.name, mapsQuery)}
           target="_blank"
           rel="noreferrer"
           onClick={() =>
@@ -532,6 +534,7 @@ function DayDetails({
 
 export function ResortDetails({
   resort,
+  mapsQuery,
   day,
   morningCamera,
   reference,
@@ -546,6 +549,7 @@ export function ResortDetails({
   recordAction,
 }: {
   resort: ResortConditions;
+  mapsQuery?: string;
   day?: Day;
   morningCamera?: Camera;
   reference?: Camera["clearedReference"];
@@ -583,6 +587,7 @@ export function ResortDetails({
         ) : (
           <MoreDetails
             resort={resort}
+            mapsQuery={mapsQuery}
             morningCamera={morningCamera}
             roadEntry={roadEntry}
             forecast={forecast}

@@ -7,6 +7,8 @@ import {
   pinnedOutlookRegionIds,
   togglePinnedResort,
 } from "../src/lib/closed-snow-pins.ts";
+import { loadResortsMeta } from "../src/lib/closed-snow-resorts.ts";
+import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 
 test("togglePinnedResort pins in order, deduplicates, and unpins cleanly", () => {
   assert.deepEqual(togglePinnedResort([], "eldora"), ["eldora"]);
@@ -70,4 +72,57 @@ test("orderOutlookRegions moves pinned resort regions first in pin order and ded
     orderOutlookRegions(singleRegion, ["eldora"]).map((r) => [r.id, r.pinned]),
     [["steamboat", false]],
   );
+});
+
+test("dynamic resort metadata from /v1/resorts.json drives regions, pass, mapsQuery, and NWS weather for new resorts", async () => {
+  const at = Date.parse("2026-12-04T17:00:00.000Z");
+  const window = skiDayWindowAt(at);
+  const startMs = Date.parse(window.startsAt);
+  const periods = Array.from({ length: 7 }, (_, i) => ({
+    startTime: new Date(startMs + i * 3_600_000).toISOString(),
+    endTime: new Date(startMs + (i + 1) * 3_600_000).toISOString(),
+    temperature: 18 + i,
+    temperatureUnit: "F",
+    shortForecast: "Mostly Sunny",
+    windSpeed: "10 mph",
+  }));
+  const mockFetch = async (url) => {
+    const href = String(url);
+    if (href.endsWith("/v1/resorts.json")) {
+      return Response.json({
+        resorts: [
+          {
+            id: "monarch",
+            name: "Monarch Mountain",
+            shortName: "Monarch",
+            pass: "independent",
+            regionId: "central",
+            nwsGrid: "PUB/42,88",
+            roads: { mapsQuery: "Monarch Mountain, Salida, CO" },
+          },
+        ],
+      });
+    }
+    if (href.includes("PUB/42,88")) {
+      return Response.json({
+        properties: { updateTime: new Date(at - 300_000).toISOString(), periods },
+      });
+    }
+    return new Response("{}", { status: 503 });
+  };
+
+  const meta = await loadResortsMeta(mockFetch);
+  assert.equal(meta.monarch?.pass, "independent");
+  assert.equal(meta.monarch?.regionId, "central");
+  assert.equal(meta.monarch?.mapsQuery, "Monarch Mountain, Salida, CO");
+  assert.deepEqual(
+    pinnedOutlookRegionIds(["monarch"], { monarch: meta.monarch?.regionId }),
+    ["central"],
+  );
+
+  const weather = await loadSkiDayWeather(mockFetch, at);
+  assert.ok(weather);
+  assert.equal(weather.resorts.length, 1);
+  assert.equal(weather.resorts[0]?.resortId, "monarch");
+  assert.equal(weather.resorts[0]?.lowF, 18);
 });

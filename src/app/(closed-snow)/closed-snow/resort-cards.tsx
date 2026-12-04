@@ -38,6 +38,7 @@ import type {
   ResortConditions,
 } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
+import type { ResortMetaMap } from "@/lib/closed-snow-resorts";
 import {
   driveSeverity,
   driveTrendLabel,
@@ -424,6 +425,7 @@ const range = (low: number, high: number) => (low === high ? `${low}` : `${low}â
 function StakeWeather({
   resortId,
   name,
+  mapsQuery,
   forecast,
   roadEntry,
   originName,
@@ -433,6 +435,7 @@ function StakeWeather({
 }: {
   resortId: string;
   name: string;
+  mapsQuery?: string;
   forecast: SkiDay | null;
   roadEntry: ResortRoadEntry | null;
   originName: string;
@@ -538,6 +541,7 @@ function StakeWeather({
             focusFirstItem={menuActivation === "keyboard"}
             resortId={resortId}
             name={name}
+            mapsQuery={mapsQuery}
             originName={originName}
             now={now}
             road={road}
@@ -562,6 +566,7 @@ export function AvailableStakes({
   now,
   weather,
   roads,
+  resortsMeta,
   mode,
   overrides,
   onCardMode,
@@ -575,6 +580,7 @@ export function AvailableStakes({
   now: number;
   weather: SkiDay | null;
   roads: RoadsFeed | null;
+  resortsMeta?: ResortMetaMap;
   mode: CameraMode;
   overrides: Record<string, CameraMode>;
   onCardMode: (resortId: string, next: CameraMode) => void;
@@ -665,6 +671,7 @@ export function AvailableStakes({
             <StakeWeather
               resortId={id}
               name={entry.name}
+              mapsQuery={resortsMeta?.[id]?.mapsQuery}
               forecast={weather}
               roadEntry={roads?.resorts.find((r) => r.resortId === id) ?? null}
               originName={roads?.origin.name ?? "Denver"}
@@ -848,6 +855,7 @@ function ResortCard({
   now,
   weather,
   roadEntry,
+  mapsQuery,
   originName,
   open,
   openMore,
@@ -875,6 +883,7 @@ function ResortCard({
   now: number;
   weather: SkiDay | null;
   roadEntry: ResortRoadEntry | null;
+  mapsQuery?: string;
   originName: string;
   open: (target: OpenCameraTarget, button: HTMLButtonElement) => void;
   openMore: (button: HTMLButtonElement) => void;
@@ -1008,6 +1017,7 @@ function ResortCard({
       <StakeWeather
         resortId={resort.resortId}
         name={resort.name}
+        mapsQuery={mapsQuery}
         forecast={weather}
         roadEntry={roadEntry}
         originName={originName}
@@ -1138,6 +1148,7 @@ export function ResortCards({
   weather,
   roads,
   forecast,
+  resortsMeta,
   mode,
   filters,
   onResetFilters,
@@ -1155,6 +1166,7 @@ export function ResortCards({
   weather: SkiDay | null;
   roads: RoadsFeed | null;
   forecast?: ForecastFeed | null;
+  resortsMeta?: ResortMetaMap;
   mode: CameraMode;
   filters: ResortFilters;
   onResetFilters: () => void;
@@ -1314,7 +1326,8 @@ export function ResortCards({
     );
   });
   const visibleResorts = sortedResorts.filter((resort) => {
-    if (filters.pass !== "all" && RESORT_PASSES[resort.resortId] !== filters.pass) {
+    const resortPass = resortsMeta?.[resort.resortId]?.pass ?? RESORT_PASSES[resort.resortId];
+    if (filters.pass !== "all" && resortPass !== filters.pass) {
       return false;
     }
     if (filters.openOnly && resort.operatingStatus.value !== "open") {
@@ -1425,6 +1438,7 @@ export function ResortCards({
                   now={now}
                   weather={weather}
                   roadEntry={roadById.get(resort.resortId) ?? null}
+                  mapsQuery={resortsMeta?.[resort.resortId]?.mapsQuery}
                   originName={originName}
                   open={(target, button) => {
                     setPlayback(null);
@@ -1446,6 +1460,7 @@ export function ResortCards({
       {dialogOpen && dialogResort && (
         <ResortDetails
           resort={dialogResort}
+          mapsQuery={resortsMeta?.[dialogResort.resortId]?.mapsQuery}
           day={dialogDay}
           morningCamera={leadView(dialogResort, morning)?.camera}
           reference={reference}

@@ -29,7 +29,7 @@ export const CLOSED_SNOW_MCP_TOOLS = [
         resortId: {
           type: "string",
           description:
-            "Optional resort ID (vail, keystone, breckenridge, beaver-creek, arapahoe-basin, copper, winter-park, eldora, loveland, steamboat).",
+            "Optional resort ID (see /v1/resorts.json for all supported Colorado resort IDs).",
         },
         pass: { type: "string", enum: ["epic", "ikon", "independent"] },
         openOnly: { type: "boolean" },

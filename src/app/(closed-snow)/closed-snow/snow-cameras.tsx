@@ -33,6 +33,7 @@ import {
   type ResortFilters,
 } from "@/lib/closed-snow-preferences";
 import type { RoadsFeed } from "@/lib/closed-snow-roads";
+import type { ResortMetaMap } from "@/lib/closed-snow-resorts";
 import {
   buildDocumentRefreshUrl,
   cleanRefreshParams,
@@ -104,6 +105,7 @@ export function SnowCameras({
   brief,
   roads,
   forecast,
+  resortsMeta,
   shirtPrice,
   buildId,
 }: {
@@ -114,6 +116,7 @@ export function SnowCameras({
   brief: Brief | null;
   roads: RoadsFeed | null;
   forecast: ForecastFeed | null;
+  resortsMeta?: ResortMetaMap;
   shirtPrice: string;
   buildId: string;
 }) {
@@ -730,11 +733,17 @@ export function SnowCameras({
         const activeForecast = currentForecast(latestForecast, checkedAt)
           ? latestForecast
           : null;
+        const regionByResort = resortsMeta
+          ? Object.fromEntries(
+              Object.entries(resortsMeta).map(([id, meta]) => [id, meta.regionId]),
+            )
+          : undefined;
         return (
           <ClankBrief
             brief={activeBrief}
             forecast={activeForecast}
             pinnedResorts={pinned}
+            regionByResort={regionByResort}
           />
         );
       })()}
@@ -820,6 +829,7 @@ export function SnowCameras({
           weather={activeWeather}
           roads={latestRoads}
           forecast={currentForecast(latestForecast, checkedAt) ? latestForecast : null}
+          resortsMeta={resortsMeta}
           mode={mode}
           filters={filters}
           onResetFilters={resetFilters}
@@ -839,6 +849,7 @@ export function SnowCameras({
             now={checkedAt}
             weather={activeWeather}
             roads={latestRoads}
+            resortsMeta={resortsMeta}
             mode={mode}
             overrides={overrides}
             onCardMode={setCardMode}

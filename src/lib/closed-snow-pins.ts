@@ -49,11 +49,12 @@ export function comparePinnedFirst(
 
 export function pinnedOutlookRegionIds(
   pinnedResorts: readonly string[],
+  regionByResort?: Record<string, string | undefined>,
 ): string[] {
   const seen = new Set<string>();
   const regionIds: string[] = [];
   for (const resortId of pinnedResorts) {
-    const regionId = RESORT_OUTLOOK_REGION[resortId];
+    const regionId = regionByResort?.[resortId] ?? RESORT_OUTLOOK_REGION[resortId];
     if (!regionId || seen.has(regionId)) continue;
     seen.add(regionId);
     regionIds.push(regionId);
@@ -64,8 +65,9 @@ export function pinnedOutlookRegionIds(
 export function orderOutlookRegions<T extends { id: string }>(
   regions: readonly T[],
   pinnedResorts: readonly string[],
+  regionByResort?: Record<string, string | undefined>,
 ): Array<T & { pinned: boolean }> {
-  const pinnedRegions = pinnedOutlookRegionIds(pinnedResorts);
+  const pinnedRegions = pinnedOutlookRegionIds(pinnedResorts, regionByResort);
   if (pinnedRegions.length === 0) {
     return regions.map((region) => ({ ...region, pinned: false }));
   }

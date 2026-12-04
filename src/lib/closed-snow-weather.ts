@@ -1,3 +1,5 @@
+import { loadResortsMeta } from "./closed-snow-resorts.ts";
+
 const NWS_ORIGIN = "https://api.weather.gov";
 const ZONE = "America/Denver";
 const HOUR_MS = 3_600_000;
@@ -242,8 +244,13 @@ export async function loadSkiDayWeather(
   at: number = Date.now(),
 ): Promise<SkiDay | null> {
   const window = skiDayWindowAt(at);
+  const meta = await loadResortsMeta(request);
+  const grids: Record<string, string> = { ...RESORT_GRIDS };
+  for (const [id, resort] of Object.entries(meta)) {
+    if (resort.nwsGrid) grids[id] = resort.nwsGrid;
+  }
   const results = await Promise.all(
-    Object.entries(RESORT_GRIDS).map(([id, grid]) =>
+    Object.entries(grids).map(([id, grid]) =>
       fetchPoint(id, grid, window, at, request),
     ),
   );
