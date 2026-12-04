@@ -57,6 +57,8 @@ const CameraViewer = dynamic(
   { ssr: false },
 );
 
+const PushAlerts = dynamic(() => import("./push-alerts"), { ssr: false });
+
 const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   weekday: "short",
@@ -150,6 +152,7 @@ export function SnowCameras({
   const nextWeatherCheck = useRef(0);
   const lastVersionCheckRef = useRef(0);
   const versionCheckInFlightRef = useRef<Promise<void> | null>(null);
+  const [showAlerts, setShowAlerts] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
@@ -181,6 +184,23 @@ export function SnowCameras({
   ].filter(Boolean);
   const filterSummary = filterTags.length ? filterTags.join(", ") : "all";
   const hasFilters = filterTags.length > 0;
+
+  useEffect(() => {
+    const clearBadge = () => {
+      if (document.visibilityState === "visible") {
+        void navigator.clearAppBadge?.().catch(() => undefined);
+      }
+    };
+    clearBadge();
+    document.addEventListener("visibilitychange", clearBadge);
+    return () => document.removeEventListener("visibilitychange", clearBadge);
+  }, []);
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("alerts") !== "1") return;
+    const timer = setTimeout(() => setShowAlerts(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     analytics.current ??= createBrowserAnalyticsTracker(
@@ -706,6 +726,7 @@ export function SnowCameras({
           </button>
         </div>
       </header>
+      {showAlerts && <PushAlerts />}
       {(() => {
         const activeBrief = currentBrief(latestBrief, checkedAt) ? latestBrief : null;
         const activeForecast = currentForecast(latestForecast, checkedAt)

@@ -25,5 +25,47 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "id": "/closed-snow",
+  "categories": [
+    "weather",
+    "sports"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "New snow",
+      "url": "/closed-snow?new=1"
+    },
+    {
+      "name": "Epic",
+      "url": "/closed-snow?pass=epic"
+    },
+    {
+      "name": "Ikon",
+      "url": "/closed-snow?pass=ikon"
+    },
+    {
+      "name": "Now cameras",
+      "url": "/closed-snow?mode=now"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/closed-snow-shot-mobile.webp",
+      "sizes": "390x844",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Closed Snow resort snow reports"
+    },
+    {
+      "src": "/closed-snow-shot-desktop.webp",
+      "sizes": "1280x800",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Closed Snow resort snow reports"
+    }
   ]
 }
