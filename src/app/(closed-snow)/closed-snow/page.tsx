@@ -27,10 +27,12 @@ export const metadata: Metadata = {
       [428, 926, 3],
       [430, 932, 3],
       [440, 956, 3],
-    ] as const).map(([width, height, ratio]) => ({
-      url: `/closed-snow-splash-${width * ratio}x${height * ratio}.png`,
-      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
-    })),
+    ] as const).flatMap(([width, height, ratio]) =>
+      ["dark", "light"].map((scheme) => ({
+        url: `/closed-snow-splash-${scheme}-${width * ratio}x${height * ratio}.png?v=2`,
+        media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait) and (prefers-color-scheme: ${scheme})`,
+      })),
+    ),
   },
   icons: {
     apple: [
