@@ -3,14 +3,6 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   assetUrl,
   CLOSED_SNOW_ORIGIN,
@@ -20,20 +12,16 @@ import {
   conditionsFreshness,
   denverDateString,
   isSameCapture,
-  loadConditions,
-  loadFeed,
-  type Camera,
-  type Clip,
   type Conditions,
   type Feed,
-} from "@/lib/closed-snow";
+} from "@/lib/closed-snow-display";
 import {
   createBrowserAnalyticsTracker,
   type RecordAnalyticsAction,
 } from "@/lib/closed-snow-analytics";
-import { currentBrief, loadBrief, type Brief } from "@/lib/closed-snow-brief";
-import { clipNames, listCameraClips } from "@/lib/closed-snow-cameras";
-import { currentForecast, loadForecast, type ForecastFeed } from "@/lib/closed-snow-forecast";
+import { currentBrief, currentForecast } from "@/lib/closed-snow-freshness";
+import type { Brief } from "@/lib/closed-snow-brief";
+import type { ForecastFeed } from "@/lib/closed-snow-forecast";
 import { normalizePinnedResorts, togglePinnedResort } from "@/lib/closed-snow-pins";
 import {
   defaultPreferences,
@@ -43,7 +31,7 @@ import {
   type Preferences,
   type ResortFilters,
 } from "@/lib/closed-snow-preferences";
-import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
+import type { RoadsFeed } from "@/lib/closed-snow-roads";
 import {
   buildDocumentRefreshUrl,
   cleanRefreshParams,
@@ -55,6 +43,7 @@ import {
 import type { SkiDay } from "@/lib/closed-snow-weather";
 import styles from "./snow.module.css";
 import { ClankBrief } from "./clank-brief";
+import { FeedbackForm } from "./feedback-form";
 import { RoadBanner } from "./road-banner";
 import { SupportFooter } from "./support-footer";
 import {
@@ -62,24 +51,12 @@ import {
   ResortCards,
   type OpenCameraTarget,
 } from "./resort-cards";
-import { StakePhoto } from "./stake-photo";
 
-const FeedbackForm = dynamic(
-  () => import("./feedback-form").then((mod) => mod.FeedbackForm),
-  { ssr: false },
-);
-const Timelapse = dynamic(
-  () => import("./timelapse").then((mod) => mod.Timelapse),
+const CameraViewer = dynamic(
+  () => import("./camera-viewer").then((mod) => mod.CameraViewer),
   { ssr: false },
 );
 
-const format = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Denver",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   weekday: "short",
@@ -101,15 +78,6 @@ const shortClock = (at: number) =>
     .format(new Date(at))
     .replace(/\s*AM$/i, "a")
     .replace(/\s*PM$/i, "p");
-const stamp = (at: string) => format.format(new Date(at));
-const timestamp = (camera: { capturedAt: string; timeBasis: string }) =>
-  `${camera.timeBasis === "unknown" ? "Fetched " : ""}${stamp(camera.capturedAt)}`;
-const morningButtonNames: Record<string, string> = {
-  "before-clearing": "Before clear",
-  "at-opening": "Opening",
-  "so-far": "Overnight",
-  manual: "Morning",
-};
 const FEED_REFRESH_MS = 60_000;
 const WEATHER_REFRESH_MS = 15 * FEED_REFRESH_MS;
 const PULL_THRESHOLD = 60;
@@ -137,85 +105,6 @@ function skiDayHeading(date: string | null, now: number) {
   const today = denverDateString(now);
   if (date > today) return `Overnight · ${formatted}`;
   return formatted;
-}
-
-function selectionLabel(camera: Camera, isNow: boolean) {
-  if (isNow) return camera.stale ? "Saved live image" : "Latest camera capture";
-  if (camera.morning?.basis === "unavailable")
-    return "Pre-open image unavailable";
-  const clearing = camera.details.clearing;
-  if (clearing.status === "observed" && clearing.from && clearing.to)
-    return `Cleared ${stamp(clearing.from)}–${stamp(clearing.to)}${clearing.timeBasis === "fetch" ? " · fetch times" : ""}`;
-  if (clearing.status === "no-snow") return "No snow";
-  if (clearing.status === "not-observed") return "No clearing observed";
-  if (clearing.status === "uncertain") return "Clearing uncertain";
-  if (camera.morning)
-    return {
-      "before-clearing": "Before clearing",
-      "at-opening": "At opening",
-      "so-far": "Overnight so far",
-      unavailable: "Pre-open image unavailable",
-      manual: "Selected by you",
-    }[camera.morning.basis];
-  return camera.stale ? "Saved image" : "Latest";
-}
-
-function CameraMedia({
-  camera,
-  activeClip,
-  onPlay,
-  clear = false,
-  gauges = "back",
-}: {
-  camera: Camera;
-  activeClip: { clip: Clip; source: Camera } | null;
-  onPlay: (kind: Clip["kind"]) => void;
-  clear?: boolean;
-  gauges?: Preferences["gauges"];
-}) {
-  const shown =
-    clear && camera.clearedReference ? camera.clearedReference : camera;
-  const overlay =
-    gauges === "off"
-      ? null
-      : gauges === "diagonal"
-        ? (shown.diagonalOverlay ?? shown.overlay)
-        : shown.overlay;
-  if (activeClip) {
-    const clipOverlay =
-      gauges === "off"
-        ? null
-        : gauges === "diagonal"
-          ? (activeClip.source.diagonalOverlay ?? activeClip.source.overlay)
-          : activeClip.source.overlay;
-    return (
-      <Timelapse
-        clip={activeClip.clip}
-        camera={activeClip.source}
-        overlay={clipOverlay}
-        onPlay={() => onPlay(activeClip.clip.kind)}
-      />
-    );
-  }
-  const reference = clear ? null : camera.clearedReference;
-  const refOverlay = reference
-    ? gauges === "off"
-      ? null
-      : gauges === "diagonal"
-        ? (reference.diagonalOverlay ?? reference.overlay)
-        : reference.overlay
-    : null;
-  return (
-    <div className={styles.media}>
-      <StakePhoto
-        className={styles.still}
-        frame={{ image: shown.image, overlay }}
-        reference={reference && { ...reference, overlay: refOverlay }}
-        label={`${camera.name}${clear ? " clear platform reference" : " snow stake"}`}
-        unavailable="Media unavailable. Select another view or reopen this camera."
-      />
-    </div>
-  );
 }
 
 export function SnowCameras({
@@ -280,29 +169,6 @@ export function SnowCameras({
     return !isSameCapture(m, live);
   });
 
-  const morningCamera = selected ? findCamera(feeds.morning, selected.resortId) : null;
-  const usableMorning =
-    morningCamera && morningCamera.morning?.basis !== "unavailable"
-      ? morningCamera
-      : null;
-  const nowCamera = selected ? findCamera(feeds.current, selected.resortId) : null;
-  const distinctDialogNow =
-    !!nowCamera && (!usableMorning || !isSameCapture(usableMorning, nowCamera));
-  const allClips = listCameraClips(usableMorning, nowCamera);
-  const activeClip = allClips.find((item) => item.clip.kind === media) ?? null;
-  const clear = media === "clear";
-  const showingNow = media === "now" && !!nowCamera && distinctDialogNow;
-  const activeCamera = showingNow
-    ? nowCamera
-    : (usableMorning ?? nowCamera);
-  const shown =
-    clear && activeCamera?.clearedReference
-      ? activeCamera.clearedReference
-      : activeCamera;
-  const morningLabel =
-    (usableMorning?.morning
-      ? morningButtonNames[usableMorning.morning.basis]
-      : undefined) ?? "Morning";
   const headingRawDate =
     feeds.morning.date ??
     (reportsAvailable ? (resorts.entries[0]?.skiDay.date ?? null) : null);
@@ -413,38 +279,41 @@ export function SnowCameras({
       return inFlight.done;
     }
     setRefreshing(!deferredOnly);
-    const currentRequest = loadFeed("current").then((nextCurrent) => {
-      setFeeds((previous) => ({
-        ...previous,
-        current: nextCurrent.entries.length ? nextCurrent : previous.current,
-      }));
-    });
-    const roadsRequest = loadRoads().then((value) => {
-      if (value) setLatestRoads(value);
-    });
-    const forecastRequest = loadForecast().then((value) => {
-      if (value) setLatestForecast(value);
-    });
-    const requests = [currentRequest, roadsRequest, forecastRequest];
-    if (!deferredOnly) {
-      lastFeedCheck.current = Date.now();
-      requests.push(
-        loadConditions().then((value) => {
-          if (value.entries.length) setResorts(value);
-          setCheckedAt(Date.now());
-        }),
-        loadFeed("morning").then((nextMorning) => {
-          if (nextMorning.entries.length) {
-            setFeeds((previous) => ({ ...previous, morning: nextMorning }));
-          }
-        }),
-        loadBrief().then((value) => {
-          if (value) setLatestBrief(value);
-        }),
-      );
-    }
-    const request = Promise.all(requests)
-      .then(() => undefined)
+    const request = import("./feed-loaders")
+      .then(async ({ loadBrief, loadConditions, loadFeed, loadForecast, loadRoads }) => {
+        const currentRequest = loadFeed("current").then((nextCurrent) => {
+          setFeeds((previous) => ({
+            ...previous,
+            current: nextCurrent.entries.length ? nextCurrent : previous.current,
+          }));
+        });
+        const roadsRequest = loadRoads().then((value) => {
+          if (value) setLatestRoads(value);
+        });
+        const forecastRequest = loadForecast().then((value) => {
+          if (value) setLatestForecast(value);
+        });
+        const requests = [currentRequest, roadsRequest, forecastRequest];
+        if (!deferredOnly) {
+          lastFeedCheck.current = Date.now();
+          requests.push(
+            loadConditions().then((value) => {
+              if (value.entries.length) setResorts(value);
+              setCheckedAt(Date.now());
+            }),
+            loadFeed("morning").then((nextMorning) => {
+              if (nextMorning.entries.length) {
+                setFeeds((previous) => ({ ...previous, morning: nextMorning }));
+              }
+            }),
+            loadBrief().then((value) => {
+              if (value) setLatestBrief(value);
+            }),
+          );
+        }
+        await Promise.all(requests);
+      })
+      .catch(() => undefined)
       .finally(() => {
         feedRequest.current = null;
         setRefreshing(false);
@@ -490,19 +359,35 @@ export function SnowCameras({
       void refreshWeather();
       void checkForAppUpdate();
     };
-    const initialClock = setTimeout(() => {
+    const initialRefresh = () => {
       const stale = Date.now() - lastFeedCheck.current >= FEED_REFRESH_MS;
       void refreshFeeds(!stale && !cleaned.hadManualRefresh);
       onVisible();
-    }, 0);
+    };
+    let cancelInitialRefresh: (() => void) | undefined;
+    const afterLoad = () => {
+      if (typeof window.requestIdleCallback === "function") {
+        const idle = window.requestIdleCallback(initialRefresh, { timeout: 2500 });
+        cancelInitialRefresh = () => window.cancelIdleCallback(idle);
+      } else {
+        const timer = window.setTimeout(initialRefresh, 0);
+        cancelInitialRefresh = () => window.clearTimeout(timer);
+      }
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) onVisible();
+    };
+    if (document.readyState === "complete") afterLoad();
+    else window.addEventListener("load", afterLoad, { once: true });
     const timer = setInterval(onVisible, FEED_REFRESH_MS);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pageshow", onVisible);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
+      window.removeEventListener("load", afterLoad);
+      cancelInitialRefresh?.();
       clearInterval(timer);
-      clearTimeout(initialClock);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pageshow", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [buildId, checkForAppUpdate, refreshFeeds, refreshWeather]);
 
@@ -695,11 +580,6 @@ export function SnowCameras({
     updateFilters(defaultPreferences.filters);
   }
 
-  function selectCameraMode(next: CameraMode) {
-    recordAction("mode_switch", `modal:${next}`);
-    setMedia(next);
-  }
-
   function open(target: OpenCameraTarget, button: HTMLButtonElement) {
     recordAction("camera_open", target.resortId);
     returnFocus.current = button;
@@ -887,7 +767,7 @@ export function SnowCameras({
             New snow
           </button>
           <label className={styles.sortWrap}>
-            <span className="sr-only">Sort resorts</span>
+            <span className={styles.srOnly}>Sort resorts</span>
             <select
               className={styles.sortSelect}
               aria-label="Sort resorts"
@@ -992,136 +872,23 @@ export function SnowCameras({
           </div>
         </nav>
       )}
-      <Dialog
-        open={!!selected && !!activeCamera}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setSelected(null);
-        }}
-      >
-        {selected && activeCamera && (
-          <DialogContent
-            className={styles.viewer}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              returnFocus.current?.focus();
-            }}
-          >
-            <span className={styles.viewerHandle} aria-hidden="true" />
-            <header className={styles.viewerHeader}>
-              <DialogTitle>{selected.name}</DialogTitle>
-              <DialogDescription>
-                {clear
-                  ? "Clear reference · "
-                  : activeClip
-                    ? "Timelapse · "
-                    : showingNow
-                      ? "Now · "
-                      : `${morningLabel} · `}
-                {activeClip
-                  ? clipNames[activeClip.clip.kind]
-                  : shown && timestamp(shown)}
-              </DialogDescription>
-            </header>
-            <div className={styles.viewerBody}>
-              <CameraMedia
-                key={`${activeCamera.cameraId}-${media}`}
-                camera={activeCamera}
-                activeClip={activeClip}
-                onPlay={(kind) => recordAction("clip_play", `${selected.resortId}:${kind}`)}
-                clear={clear}
-                gauges={gauges}
-              />
-              <div className={styles.viewerFooter}>
-                <div className={styles.controls}>
-                  {usableMorning && (
-                    <Button
-                      variant="outline"
-                      aria-pressed={media === "morning"}
-                      onClick={() => selectCameraMode("morning")}
-                    >
-                      {morningLabel}
-                    </Button>
-                  )}
-                  {nowCamera && (!usableMorning || distinctDialogNow) && (
-                    <Button
-                      variant="outline"
-                      aria-pressed={media === "now"}
-                      onClick={() => selectCameraMode("now")}
-                    >
-                      Now
-                    </Button>
-                  )}
-                  {activeCamera.clearedReference && (
-                    <Button
-                      variant="outline"
-                      aria-pressed={clear}
-                      onClick={() =>
-                        setMedia(clear ? (usableMorning ? "morning" : "now") : "clear")
-                      }
-                    >
-                      Clear stake
-                    </Button>
-                  )}
-                </div>
-                {allClips.length > 0 && (
-                  <div
-                    className={styles.clipControls}
-                    role="group"
-                    aria-label="Timelapse range"
-                  >
-                    <span className={styles.clipRowLabel}>Timelapse</span>
-                    {allClips.map(({ clip }) => (
-                      <button
-                        type="button"
-                        key={clip.kind}
-                        className={styles.clipChoice}
-                        aria-pressed={media === clip.kind}
-                        onClick={() => {
-                          if (media !== clip.kind) {
-                            recordAction("clip_play", `${selected.resortId}:${clip.kind}`);
-                          }
-                          setMedia(clip.kind);
-                        }}
-                      >
-                        {clipNames[clip.kind]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {(shown?.overlay ?? shown?.diagonalOverlay) && (
-                  <ToggleGroup
-                    type="single"
-                    value={gauges}
-                    onValueChange={(value) => {
-                      if (value === "back" || value === "diagonal" || value === "off") {
-                        setGauges(value);
-                        savePreferences({ gauges: value });
-                      }
-                    }}
-                    className={styles.mode}
-                    aria-label="Gauge placement"
-                  >
-                    <ToggleGroupItem value="back">Back gauges</ToggleGroupItem>
-                    {shown?.diagonalOverlay && (
-                      <ToggleGroupItem value="diagonal">
-                        Diagonal gauges
-                      </ToggleGroupItem>
-                    )}
-                    <ToggleGroupItem value="off">No guides</ToggleGroupItem>
-                  </ToggleGroup>
-                )}
-                <p className={styles.detailNote}>
-                  {clear
-                    ? "Saved clear platform for comparison. This is not today’s clearing result."
-                    : activeClip
-                      ? `${stamp(activeClip.clip.from)} – ${stamp(activeClip.clip.to)}${activeClip.clip.complete ? "" : ` · Partial coverage; largest gap ${Math.round(activeClip.clip.maxGapMinutes)} min`}`
-                      : `${selectionLabel(activeCamera, showingNow)}${activeCamera.clearedReference ? " · Hold photo for clear" : ""}`}
-                </p>
-              </div>
-            </div>
-          </DialogContent>
-        )}
-      </Dialog>
+      {selected && (
+        <CameraViewer
+          {...selected}
+          morningCamera={findCamera(feeds.morning, selected.resortId)}
+          nowCamera={findCamera(feeds.current, selected.resortId)}
+          media={media}
+          setMedia={setMedia}
+          gauges={gauges}
+          onGaugesChange={(value) => {
+            setGauges(value);
+            savePreferences({ gauges: value });
+          }}
+          onClose={() => setSelected(null)}
+          restoreFocus={() => returnFocus.current?.focus()}
+          recordAction={recordAction}
+        />
+      )}
     </main>
   );
 }

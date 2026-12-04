@@ -1,25 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   type FormEvent,
   type KeyboardEvent,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { MessageSquarePlus } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { CLOSED_SNOW_ORIGIN } from "@/lib/closed-snow";
+import { CLOSED_SNOW_ORIGIN } from "@/lib/closed-snow-display";
 import styles from "./snow.module.css";
 
-const subscribe = () => () => undefined;
-const hydrated = () => true;
-const serverRendered = () => false;
+const FeedbackDialog = dynamic(
+  () => import("./snow-dialog").then((mod) => mod.SnowDialog),
+  { ssr: false },
+);
 
 const kinds = [
   { value: "other", label: "Note" },
@@ -34,7 +29,6 @@ export function FeedbackForm({
 }: {
   context?: { mode: string; filters: string };
 }) {
-  const ready = useSyncExternalStore(subscribe, hydrated, serverRendered);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackKind>("other");
   const [message, setMessage] = useState("");
@@ -120,21 +114,15 @@ export function FeedbackForm({
         <MessageSquarePlus size={18} aria-hidden="true" />
         <span className={styles.feedbackFabLabel}>Feedback</span>
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          className={`${styles.viewer} ${styles.feedbackDialog}`}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            trigger.current?.focus();
-          }}
+      {open && (
+        <FeedbackDialog
+          className={styles.feedbackDialog}
+          title="Send feedback"
+          description="Quick note, idea, or bug for Closed Snow."
+          onClose={() => setOpen(false)}
+          restoreFocus={() => trigger.current?.focus()}
         >
-          <span className={styles.viewerHandle} aria-hidden="true" />
-          <header className={styles.viewerHeader}>
-            <DialogTitle>Send feedback</DialogTitle>
-            <DialogDescription>
-              Quick note, idea, or bug for Closed Snow.
-            </DialogDescription>
-          </header>
+
           <div className={styles.viewerBody}>
             <form
               ref={formRef}
@@ -142,7 +130,7 @@ export function FeedbackForm({
               className={styles.feedbackForm}
               onSubmit={submit}
             >
-              <fieldset disabled={!ready}>
+              <fieldset>
                 <div
                   className={styles.feedbackKinds}
                   role="group"
@@ -159,7 +147,7 @@ export function FeedbackForm({
                     </button>
                   ))}
                 </div>
-                <label htmlFor="snow-feedback-message" className="sr-only">
+                <label htmlFor="snow-feedback-message" className={styles.srOnly}>
                   Your note
                 </label>
                 <textarea
@@ -208,8 +196,8 @@ export function FeedbackForm({
               )}
             </form>
           </div>
-        </DialogContent>
-      </Dialog>
+        </FeedbackDialog>
+      )}
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { assetUrl, type Camera } from "@/lib/closed-snow";
+import { assetUrl } from "@/lib/closed-snow-display";
+import type { Camera } from "@/lib/closed-snow";
 import { cn } from "@/lib/utils";
 import styles from "./stake-photo.module.css";
 

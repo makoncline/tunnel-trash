@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { assetUrl, loadTimeline, type Camera, type Clip, type ClipTimeline } from "@/lib/closed-snow";
+import { assetUrl } from "@/lib/closed-snow-display";
+import type { Camera, Clip, ClipTimeline } from "@/lib/closed-snow";
 import styles from "./snow.module.css";
 
 const format = new Intl.DateTimeFormat("en-US", {
@@ -23,7 +24,7 @@ export function Timelapse({ clip, camera, overlay, onPlay }: {
 
   useEffect(() => {
     let cancelled = false;
-    loadTimeline(clip.timeline.file).then(data => {
+    import("@/lib/closed-snow").then(({ loadTimeline }) => loadTimeline(clip.timeline.file)).then(data => {
       if (!cancelled) setTimeline(data);
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };

@@ -69,6 +69,20 @@ test("older and malformed mode preferences keep existing filters and gauges", ()
   assert.deepEqual(parsePreferences("{"), defaultPreferences);
 });
 
+test("saved preferences reject extra fields and invalid pin lists", () => {
+  for (const invalid of [
+    { ...legacy, extra: true },
+    { ...legacy, filters: { ...legacy.filters, extra: true } },
+    { ...legacy, filters: { ...legacy.filters, openOnly: "false" } },
+    { ...legacy, pinned: null },
+    { ...legacy, pinned: [""] },
+    { ...legacy, pinned: ["a".repeat(41)] },
+    { ...legacy, pinned: Array(21).fill("vail") },
+  ]) {
+    assert.equal(parsePreferences(JSON.stringify(invalid)), defaultPreferences);
+  }
+});
+
 test("valid URL controls take precedence without changing saved preferences", () => {
   const saved = parsePreferences(JSON.stringify(sameDay));
   const url = new URL(

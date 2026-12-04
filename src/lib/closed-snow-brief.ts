@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { currentBrief } from "./closed-snow-freshness.ts";
 
 const CLOSED_SNOW_ORIGIN =
   process.env.NEXT_PUBLIC_CLOSED_SNOW_ORIGIN ?? "https://closed-snow.makon.dev";
@@ -40,11 +41,7 @@ export const briefSchema = z.object({
 }).strict();
 export type Brief = z.infer<typeof briefSchema>;
 
-const denver = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" });
-export function currentBrief(brief: Brief | null, at: number) {
-  return !!brief && brief.date === denver.format(at)
-    && denver.format(new Date(brief.generatedAt)) === brief.date && Date.parse(brief.generatedAt) <= at;
-}
+export { currentBrief } from "./closed-snow-freshness.ts";
 
 export async function loadBrief(
   request: typeof fetch = fetch,
