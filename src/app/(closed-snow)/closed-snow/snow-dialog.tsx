@@ -30,6 +30,7 @@ export function SnowDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={styles.viewerOverlay} />
         <Dialog.Content
+          data-slot="dialog-content"
           className={
             className ? `${styles.viewer} ${className}` : styles.viewer
           }
