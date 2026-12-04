@@ -106,6 +106,16 @@ const cameraSchema = z.object({
   selection: z.enum(["snapshot", "pre-clear"]),
   note: z.string(),
   image: imageAsset,
+  thumbnail: z.object({
+    file: z.string().regex(/^[a-f0-9]{64}\.webp$/),
+  }).nullable().optional().catch(undefined),
+  blurDataUrl: z
+    .string()
+    .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/)
+    .max(1024)
+    .nullable()
+    .optional()
+    .catch(undefined),
   overlay: guideAsset.nullable(),
   diagonalOverlay: guideAsset.nullable(),
   clearedReference: clearReference.nullable(),

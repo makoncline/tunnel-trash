@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { env } from "@/env";
-import { loadConditions, loadFeed } from "@/lib/closed-snow";
+import { loadConditions, loadFeed, type Feed } from "@/lib/closed-snow";
 import { loadBrief } from "@/lib/closed-snow-brief";
-import { loadForecast } from "@/lib/closed-snow-forecast";
-import { loadRoads } from "@/lib/closed-snow-roads";
+import { loadForecast, type ForecastFeed } from "@/lib/closed-snow-forecast";
+import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
 import { currentBuildId } from "@/lib/closed-snow-version";
-import { loadSkiDayWeather } from "@/lib/closed-snow-weather";
 import { SnowCameras } from "./snow-cameras";
 
 export const metadata: Metadata = {
@@ -60,29 +59,55 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+function compactRoadsForSsr(roads: RoadsFeed | null): RoadsFeed | null {
+  if (!roads) return null;
+  return {
+    ...roads,
+    resorts: roads.resorts.map((entry) => ({
+      ...entry,
+      drive: entry.drive ? { ...entry.drive, samples: [] } : null,
+    })),
+  };
+}
+
+function compactForecastForSsr(
+  forecast: ForecastFeed | null,
+): ForecastFeed | null {
+  if (!forecast?.outlook) return null;
+  return { ...forecast, resorts: [] };
+}
+
 export default async function ClosedSnowPage() {
   const isr = { revalidate: 60 };
-  const [current, morning, conditions, brief, weather, roads, forecast] =
-    await Promise.all([
-      loadFeed("current", fetch, isr),
-      loadFeed("morning", fetch, isr),
-      loadConditions(fetch, Date.now, isr),
-      loadBrief(fetch, isr),
-      loadSkiDayWeather(),
-      loadRoads(fetch, isr),
-      loadForecast(fetch, isr),
-    ]);
+  const [morning, conditions, brief, roads, forecast] = await Promise.all([
+    loadFeed("morning", fetch, isr),
+    loadConditions(fetch, Date.now, isr),
+    loadBrief(fetch, isr),
+    loadRoads(fetch, isr),
+    loadForecast(fetch, isr),
+  ]);
+  const emptyCurrent: Feed = {
+    kind: "current",
+    checkedAt: morning.checkedAt,
+    runId: null,
+    generatedAt: null,
+    date: morning.date,
+    entries: [],
+    omissions: [],
+    requestId: null,
+    correlationId: null,
+    issue: null,
+  };
   const shirtPrice = env.NEXT_PUBLIC_EISENHOWER_PRICE;
   return (
     <SnowCameras
-      current={current}
+      current={emptyCurrent}
       morning={morning}
       conditions={conditions}
-      asOf={current.checkedAt}
+      asOf={morning.checkedAt}
       brief={brief}
-      weather={weather}
-      roads={roads}
-      forecast={forecast}
+      roads={compactRoadsForSsr(roads)}
+      forecast={compactForecastForSsr(forecast)}
       shirtPrice={shirtPrice}
       buildId={currentBuildId()}
     />

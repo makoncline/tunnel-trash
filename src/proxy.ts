@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { linkHeaderValue, prefersMarkdown } from "@/lib/agent-ready";
+import { CLOSED_SNOW_ORIGIN } from "@/lib/closed-snow";
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -19,6 +20,9 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next();
   response.headers.set("Link", linkHeaderValue(pathname));
+  if (pathname === "/closed-snow") {
+    response.headers.append("Link", `<${CLOSED_SNOW_ORIGIN}>; rel=preconnect; crossorigin`);
+  }
   response.headers.append("Vary", "Accept");
   return response;
 }

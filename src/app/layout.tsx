@@ -27,6 +27,8 @@ export const metadata: Metadata = {
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-geist-sans",
+  preload: false,
+  display: "swap",
 });
 
 export default function RootLayout({

@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,7 +55,6 @@ import {
 import type { SkiDay } from "@/lib/closed-snow-weather";
 import styles from "./snow.module.css";
 import { ClankBrief } from "./clank-brief";
-import { FeedbackForm } from "./feedback-form";
 import { RoadBanner } from "./road-banner";
 import { SupportFooter } from "./support-footer";
 import {
@@ -63,7 +63,15 @@ import {
   type OpenCameraTarget,
 } from "./resort-cards";
 import { StakePhoto } from "./stake-photo";
-import { Timelapse } from "./timelapse";
+
+const FeedbackForm = dynamic(
+  () => import("./feedback-form").then((mod) => mod.FeedbackForm),
+  { ssr: false },
+);
+const Timelapse = dynamic(
+  () => import("./timelapse").then((mod) => mod.Timelapse),
+  { ssr: false },
+);
 
 const format = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
@@ -102,6 +110,8 @@ const morningButtonNames: Record<string, string> = {
   "so-far": "Overnight",
   manual: "Morning",
 };
+const FEED_REFRESH_MS = 60_000;
+const WEATHER_REFRESH_MS = 15 * FEED_REFRESH_MS;
 const PULL_THRESHOLD = 60;
 const PULL_MAX = 96;
 const PULL_HOLD = 44;
@@ -214,7 +224,6 @@ export function SnowCameras({
   conditions,
   asOf,
   brief,
-  weather,
   roads,
   forecast,
   shirtPrice,
@@ -225,12 +234,12 @@ export function SnowCameras({
   conditions: Conditions;
   asOf: number;
   brief: Brief | null;
-  weather: SkiDay | null;
   roads: RoadsFeed | null;
   forecast: ForecastFeed | null;
   shirtPrice: string;
   buildId: string;
 }) {
+  const [weather, setWeather] = useState<SkiDay | null>(null);
   const [latestBrief, setLatestBrief] = useState(brief);
   const [latestRoads, setLatestRoads] = useState(roads);
   const [latestForecast, setLatestForecast] = useState(forecast);
@@ -240,6 +249,7 @@ export function SnowCameras({
   const [filters, setFilters] = useState(defaultPreferences.filters);
   const [overrides, setOverrides] = useState<Record<string, CameraMode>>({});
   const [selected, setSelected] = useState<{ resortId: string; name: string } | null>(null);
+  const [pendingUpdateBuild, setPendingUpdateBuild] = useState<string | null>(null);
   const [media, setMedia] = useState("morning");
   const [gauges, setGauges] = useState(defaultPreferences.gauges);
   const [pinned, setPinned] = useState(defaultPreferences.pinned);
@@ -247,14 +257,14 @@ export function SnowCameras({
   const [linkedResortId, setLinkedResortId] = useState<string | null>(null);
   const scrolledToLinkedResort = useRef(false);
   const [checkedAt, setCheckedAt] = useState(Math.max(asOf, conditions.checkedAt));
-  const [refreshedAt, setRefreshedAt] = useState(Math.max(asOf, conditions.checkedAt));
-  const initialCheckedAtRef = useRef(Math.max(asOf, conditions.checkedAt));
+  const lastFeedCheck = useRef(Math.min(asOf, morning.checkedAt, conditions.checkedAt));
+  const nextWeatherCheck = useRef(0);
   const lastVersionCheckRef = useRef(0);
-  const versionCheckInFlightRef = useRef<Promise<boolean> | null>(null);
+  const versionCheckInFlightRef = useRef<Promise<void> | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  const refreshingRef = useRef(false);
+  const feedRequest = useRef<{ done: Promise<void>; deferredOnly: boolean } | null>(null);
   const pullRef = useRef({ active: false, engaged: false, startX: 0, startY: 0, distance: 0 });
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const analytics = useRef<ReturnType<typeof createBrowserAnalyticsTracker>>(null);
@@ -341,20 +351,10 @@ export function SnowCameras({
     card.scrollIntoView();
   }, [linkedResortId, feeds, resorts]);
 
-  const triggerDocumentRefresh = useCallback(() => {
-    setRefreshing(true);
-    window.location.replace(
-      buildDocumentRefreshUrl(window.location.href, String(Date.now())),
-    );
-  }, []);
-
   const checkForAppUpdate = useCallback(() => {
-    if (buildId === "dev") return Promise.resolve(false);
-    if (versionCheckInFlightRef.current) return versionCheckInFlightRef.current;
+    if (buildId === "dev" || versionCheckInFlightRef.current) return;
     const now = Date.now();
-    if (now - lastVersionCheckRef.current < 60_000) {
-      return Promise.resolve(false);
-    }
+    if (now - lastVersionCheckRef.current < FEED_REFRESH_MS) return;
 
     const run = (async () => {
       const fetchRemoteBuild = async (): Promise<string | null> => {
@@ -376,7 +376,7 @@ export function SnowCameras({
       };
 
       const remoteBuild = await fetchRemoteBuild();
-      if (!remoteBuild || document.visibilityState !== "visible") return false;
+      if (!remoteBuild || document.visibilityState !== "visible") return;
 
       const checkTime = Date.now();
       const expectedBuildInUrl = new URLSearchParams(window.location.search).get(
@@ -389,111 +389,113 @@ export function SnowCameras({
         guard = null;
       }
 
-      if (
-        shouldAutoReloadForBuild({
-          currentBuild: buildId,
-          remoteBuild,
-          expectedBuildInUrl,
-          guard,
-          now: checkTime,
-        })
-      ) {
-        try {
-          sessionStorage.setItem(
-            RELOADED_BUILD_STORAGE_KEY,
-            JSON.stringify({ build: remoteBuild, at: checkTime }),
-          );
-        } catch {
-          // URL marker still bounds automatic retries when storage is blocked.
-        }
-        window.location.replace(
-          buildDocumentRefreshUrl(
-            window.location.href,
-            String(checkTime),
-            remoteBuild,
-          ),
-        );
-        return true;
-      }
-      return false;
+      const showUpdate = shouldAutoReloadForBuild({
+        currentBuild: buildId,
+        remoteBuild,
+        expectedBuildInUrl,
+        guard,
+        now: checkTime,
+      });
+      setPendingUpdateBuild(showUpdate ? remoteBuild : null);
     })().finally(() => {
       versionCheckInFlightRef.current = null;
     });
 
     versionCheckInFlightRef.current = run;
-    return run;
   }, [buildId]);
 
-  const refreshFeeds = useCallback(
-    async (force = false) => {
-      const now = Date.now();
-      setCheckedAt(now);
-      if ((!force && document.hidden) || refreshingRef.current) return;
-      refreshingRef.current = true;
-      setRefreshing(true);
-      try {
-        const reports = loadConditions().then((nextConditions) => {
-          setResorts(nextConditions);
-          const stamped = Date.now();
-          setCheckedAt(stamped);
-          setRefreshedAt(stamped);
-        });
-        const cameras = Promise.all([loadFeed("current"), loadFeed("morning")]).then(
-          ([nextCurrent, nextMorning]) => {
-            setFeeds((previous) => ({
-              current: nextCurrent.entries.length ? nextCurrent : previous.current,
-              morning: nextMorning.entries.length ? nextMorning : previous.morning,
-            }));
-            const stamped = Date.now();
-            setCheckedAt(stamped);
-            setRefreshedAt(stamped);
-          },
-        );
-        const nextBrief = loadBrief().then((value) => {
-          if (value) setLatestBrief(value);
-        });
-        const nextRoads = loadRoads().then((value) => {
-          if (value) setLatestRoads(value);
-        });
-        const nextForecast = loadForecast().then((value) => {
-          if (value) setLatestForecast(value);
-        });
-        await Promise.all([reports, cameras, nextBrief, nextRoads, nextForecast]);
-      } finally {
-        refreshingRef.current = false;
-        setRefreshing(false);
+  const refreshFeeds = useCallback(function refreshFeeds(deferredOnly = false): Promise<void> {
+    const inFlight = feedRequest.current;
+    if (inFlight) {
+      if (!deferredOnly && inFlight.deferredOnly) {
+        return inFlight.done.then(() => refreshFeeds(false));
       }
-    },
-    [],
-  );
+      return inFlight.done;
+    }
+    setRefreshing(!deferredOnly);
+    const currentRequest = loadFeed("current").then((nextCurrent) => {
+      setFeeds((previous) => ({
+        ...previous,
+        current: nextCurrent.entries.length ? nextCurrent : previous.current,
+      }));
+    });
+    const roadsRequest = loadRoads().then((value) => {
+      if (value) setLatestRoads(value);
+    });
+    const forecastRequest = loadForecast().then((value) => {
+      if (value) setLatestForecast(value);
+    });
+    const requests = [currentRequest, roadsRequest, forecastRequest];
+    if (!deferredOnly) {
+      lastFeedCheck.current = Date.now();
+      requests.push(
+        loadConditions().then((value) => {
+          if (value.entries.length) setResorts(value);
+          setCheckedAt(Date.now());
+        }),
+        loadFeed("morning").then((nextMorning) => {
+          if (nextMorning.entries.length) {
+            setFeeds((previous) => ({ ...previous, morning: nextMorning }));
+          }
+        }),
+        loadBrief().then((value) => {
+          if (value) setLatestBrief(value);
+        }),
+      );
+    }
+    const request = Promise.all(requests)
+      .then(() => undefined)
+      .finally(() => {
+        feedRequest.current = null;
+        setRefreshing(false);
+      });
+    feedRequest.current = { done: request, deferredOnly };
+    return request;
+  }, []);
+
+  const refreshWeather = useCallback(async () => {
+    const now = Date.now();
+    if (now < nextWeatherCheck.current) return;
+    nextWeatherCheck.current = now + FEED_REFRESH_MS;
+    try {
+      const response = await fetch("/api/closed-snow/weather", {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return;
+      const nextWeather = (await response.json()) as SkiDay | null;
+      if (nextWeather) {
+        setWeather(nextWeather);
+        nextWeatherCheck.current = now + WEATHER_REFRESH_MS;
+      }
+    } catch {
+      // A failed refresh leaves the last ski-day forecast available.
+    }
+  }, []);
 
   useEffect(() => {
     const cleaned = cleanRefreshParams(window.location.href, buildId);
     if (cleaned.nextUrl) {
       window.history.replaceState(null, "", cleaned.nextUrl);
     }
-    const timer = setInterval(() => {
-      void refreshFeeds();
-    }, 60_000);
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      void navigator.serviceWorker
+        .register("/closed-snow-sw.js", { scope: "/closed-snow" })
+        .catch(() => undefined);
+    }
     const onVisible = () => {
       if (document.hidden) return;
-      void checkForAppUpdate().then((reloading) => {
-        if (!reloading) void refreshFeeds();
-      });
+      const now = Date.now();
+      setCheckedAt(now);
+      if (now - lastFeedCheck.current >= FEED_REFRESH_MS) void refreshFeeds();
+      void refreshWeather();
+      void checkForAppUpdate();
     };
     const initialClock = setTimeout(() => {
-      void checkForAppUpdate().then((reloading) => {
-        if (reloading) return;
-        if (
-          cleaned.hadManualRefresh ||
-          Date.now() - initialCheckedAtRef.current >= 60_000
-        ) {
-          void refreshFeeds(cleaned.hadManualRefresh);
-        } else {
-          setCheckedAt(Date.now());
-        }
-      });
+      const stale = Date.now() - lastFeedCheck.current >= FEED_REFRESH_MS;
+      void refreshFeeds(!stale && !cleaned.hadManualRefresh);
+      onVisible();
     }, 0);
+    const timer = setInterval(onVisible, FEED_REFRESH_MS);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);
     return () => {
@@ -502,7 +504,30 @@ export function SnowCameras({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onVisible);
     };
-  }, [buildId, checkForAppUpdate, refreshFeeds]);
+  }, [buildId, checkForAppUpdate, refreshFeeds, refreshWeather]);
+
+  const refreshManually = useCallback(() => {
+    analytics.current?.record("refresh_click");
+    void checkForAppUpdate();
+    void refreshWeather();
+    return refreshFeeds();
+  }, [checkForAppUpdate, refreshFeeds, refreshWeather]);
+
+  function applyUpdate(build: string) {
+    const now = Date.now();
+    try {
+      sessionStorage.setItem(
+        RELOADED_BUILD_STORAGE_KEY,
+        JSON.stringify({ build, at: now }),
+      );
+    } catch {
+      // The URL records the requested build when storage is blocked.
+    }
+    analytics.current?.record("refresh_click");
+    window.location.replace(
+      buildDocumentRefreshUrl(window.location.href, String(now), build),
+    );
+  }
 
   useEffect(() => {
     const resetPull = () => {
@@ -584,8 +609,10 @@ export function SnowCameras({
       }
       setPullRefreshing(true);
       setPullDistance(PULL_HOLD);
-      analytics.current?.record("refresh_click");
-      triggerDocumentRefresh();
+      void refreshManually().finally(() => {
+        setPullRefreshing(false);
+        setPullDistance(0);
+      });
     };
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: false });
@@ -597,18 +624,7 @@ export function SnowCameras({
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("touchcancel", resetPull);
     };
-  }, [triggerDocumentRefresh]);
-
-  const currentEntries = feeds.current.entries;
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      for (const camera of currentEntries) {
-        const image = new window.Image();
-        image.src = assetUrl(camera.image.file);
-      }
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [currentEntries]);
+  }, [refreshManually]);
 
   useEffect(() => {
     if (!reportsAvailable) return;
@@ -702,6 +718,7 @@ export function SnowCameras({
     ]) {
       if (file) {
         const image = new window.Image();
+        image.crossOrigin = "anonymous";
         image.src = assetUrl(file);
       }
     }
@@ -722,7 +739,8 @@ export function SnowCameras({
     !isOvernightRollover &&
     openSeasonResorts.length > 0 &&
     reportedOpenCount < openSeasonResorts.length;
-  const refreshLabel = shortClock(refreshedAt);
+  const reportAgeMinutes = Math.max(0, Math.floor((checkedAt - reportBuiltAt) / 60_000));
+  const refreshLabel = reportAgeMinutes ? `Updated ${reportAgeMinutes}m ago` : "Updated just now";
   const updatingFromCache = refreshing && freshness !== "fresh";
   let freshMetaLabel: string | null = null;
   if (updatingFromCache) {
@@ -730,7 +748,7 @@ export function SnowCameras({
   } else if (freshness === "fresh") {
     freshMetaLabel = showMorningProgress
       ? `${reportedOpenCount}/${openSeasonResorts.length} open reported · ${refreshLabel}`
-      : `Updated ${refreshLabel}`;
+      : refreshLabel;
   } else if (freshness === "delayed") {
     freshMetaLabel = `Delayed · ${shortClock(reportBuiltAt)}`;
   } else if (freshness === "stale") {
@@ -792,18 +810,22 @@ export function SnowCameras({
           <button
             type="button"
             className={styles.refreshButton}
-            aria-label="Refresh reports and cameras"
-            title="Refresh reports and cameras"
+            aria-label={pendingUpdateBuild ? "Reload for app update" : "Refresh reports and cameras"}
+            title={pendingUpdateBuild ? "App update ready — tap to reload" : "Refresh reports and cameras"}
             onClick={() => {
-              recordAction("refresh_click");
-              triggerDocumentRefresh();
+              if (pendingUpdateBuild) applyUpdate(pendingUpdateBuild);
+              else void refreshManually();
             }}
           >
-            <RefreshCw
-              size={13}
-              className={refreshing ? styles.spinning : undefined}
-              aria-hidden="true"
-            />
+            {pendingUpdateBuild ? (
+              <Download size={13} aria-hidden="true" />
+            ) : (
+              <RefreshCw
+                size={13}
+                className={refreshing ? styles.spinning : undefined}
+                aria-hidden="true"
+              />
+            )}
           </button>
         </div>
       </header>
