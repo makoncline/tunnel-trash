@@ -1,5 +1,6 @@
 .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:24px}
 .card{display:flex;flex-direction:column;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;cursor:pointer}
+.card:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 380px}
 .cardPinned{border-color:color-mix(in srgb,var(--warning) 42%,var(--line))}
 .cameraOnly{cursor:default}
 .media{position:relative;margin:0;border-radius:15px 15px 0 0;overflow:hidden}

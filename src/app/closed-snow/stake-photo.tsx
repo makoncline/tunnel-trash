@@ -5,22 +5,28 @@ import { assetUrl, type Camera } from "@/lib/closed-snow";
 import { cn } from "@/lib/utils";
 import styles from "./stake-photo.module.css";
 
-type Frame = Pick<Camera, "image" | "overlay">;
-type Reference = Frame & { capturedAt: string };
+type Frame = Pick<Camera, "image" | "overlay" | "thumbnail" | "blurDataUrl">;
+type Reference = Pick<Camera, "image" | "overlay"> & { capturedAt: string };
 const referenceDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric",
 });
 
-export function StakePhoto({ frame, reference, label, className, onOpen, children, unavailable = "Image unavailable" }: {
+export function StakePhoto({ frame, reference, label, className, onOpen, children, loading, preferThumbnail = false, unavailable = "Image unavailable" }: {
   frame: Frame;
   reference?: Reference | null;
   label: string;
   className?: string;
   onOpen?: (button: HTMLButtonElement) => void;
   children?: ReactNode;
+  loading?: "eager" | "lazy";
+  preferThumbnail?: boolean;
   unavailable?: string;
 }) {
-  const nextImageFile = frame.image.file;
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
+  const thumbnailFile = preferThumbnail ? frame.thumbnail?.file : undefined;
+  const nextImageFile = thumbnailFile && failedThumbnail !== thumbnailFile
+    ? thumbnailFile
+    : frame.image.file;
   const nextOverlayFile = frame.overlay?.file ?? null;
   const [shown, setShown] = useState<{ imageFile: string; overlayFile: string | null }>({
     imageFile: nextImageFile,
@@ -36,6 +42,7 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
   const press = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const ignoreClick = useRef(false);
   const hintId = useId();
+  const imageRef = useRef<HTMLImageElement>(null);
   const activeImageFile = shown.imageFile === nextImageFile ? nextImageFile : shown.imageFile;
   const activeOverlayFile =
     nextOverlayFile === null
@@ -52,6 +59,7 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
     if (shown.imageFile === nextImageFile) return;
     let cancelled = false;
     const loader = new window.Image();
+    loader.crossOrigin = "anonymous";
 
     const commit = () => {
       if (cancelled) return;
@@ -70,22 +78,40 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
     loader.onload = finishLoad;
     loader.onerror = () => {
       if (cancelled) return;
-      setShown({ imageFile: nextImageFile, overlayFile: nextOverlayFile });
-      setFailedFile(nextImageFile);
+      if (nextImageFile === thumbnailFile) {
+        setFailedThumbnail(nextImageFile);
+      } else {
+        setShown({ imageFile: nextImageFile, overlayFile: nextOverlayFile });
+        setFailedFile(nextImageFile);
+      }
     };
-    loader.src = assetUrl(nextImageFile);
-
-    if (loader.complete && loader.naturalWidth > 0) {
-      loader.onload = null;
-      finishLoad();
+    const startLoad = () => {
+      loader.src = assetUrl(nextImageFile);
+      if (loader.complete && loader.naturalWidth > 0) {
+        loader.onload = null;
+        finishLoad();
+      }
+    };
+    const photo = imageRef.current?.parentElement;
+    let observer: IntersectionObserver | undefined;
+    if (loading === "lazy" && photo && "IntersectionObserver" in window) {
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry?.isIntersecting || cancelled) return;
+        observer?.disconnect();
+        startLoad();
+      }, { rootMargin: "300px" });
+      observer.observe(photo);
+    } else {
+      startLoad();
     }
 
     return () => {
       cancelled = true;
+      observer?.disconnect();
       loader.onload = null;
       loader.onerror = null;
     };
-  }, [nextImageFile, nextOverlayFile, shown.imageFile]);
+  }, [loading, nextImageFile, nextOverlayFile, shown.imageFile, thumbnailFile]);
 
   function stop() {
     clearTimeout(press.current?.timer);
@@ -125,27 +151,44 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        ref={imageRef}
         className={styles.image}
+        crossOrigin="anonymous"
         src={assetUrl(activeImageFile)}
         alt={onOpen ? "" : label}
+        loading={loading}
+        decoding="async"
+        fetchPriority={loading === "eager" ? "high" : undefined}
         draggable={false}
         onLoad={() => setFailedFile((current) => (current === activeImageFile ? null : current))}
-        onError={() => setFailedFile(activeImageFile)}
+        onError={() => {
+          if (activeImageFile === thumbnailFile) setFailedThumbnail(activeImageFile);
+          else setFailedFile(activeImageFile);
+        }}
       />
       {!failed && activeOverlayFile && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className={styles.guide} src={assetUrl(activeOverlayFile)} alt="" draggable={false} />
+        <img
+          className={styles.guide}
+          crossOrigin="anonymous"
+          src={assetUrl(activeOverlayFile)}
+          loading={loading}
+          decoding="async"
+          fetchPriority={loading === "eager" ? "high" : undefined}
+          alt=""
+          draggable={false}
+        />
       )}
       {failed && <span className={styles.error} role="status">{unavailable}</span>}
       {children}
       {reference && loadReference && (
         <span className={styles.reference} hidden={!comparing}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.referenceImage} src={assetUrl(reference.image.file)} alt="" draggable={false}
+          <img className={styles.referenceImage} crossOrigin="anonymous" src={assetUrl(reference.image.file)} alt="" draggable={false}
             onLoad={() => setReadyReference(reference.image.file)} />
           {reference.overlay && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.guide} src={assetUrl(reference.overlay.file)} alt="" draggable={false} />
+            <img className={styles.guide} crossOrigin="anonymous" src={assetUrl(reference.overlay.file)} alt="" draggable={false} />
           )}
           <span className={styles.referenceLabel}>Clear reference · {referenceDate.format(new Date(reference.capturedAt))}</span>
         </span>
@@ -153,11 +196,23 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
     </>
   );
 
-  if (!onOpen && !reference) return <div className={cn(styles.photo, className)}>{image}</div>;
+  const blurStyle =
+    preferThumbnail && !failed && frame.blurDataUrl
+      ? { backgroundImage: `url("${frame.blurDataUrl}")` }
+      : undefined;
+
+  if (!onOpen && !reference) {
+    return (
+      <div className={cn(styles.photo, blurStyle && styles.hasBlur, className)} style={blurStyle}>
+        {image}
+      </div>
+    );
+  }
   return (
     <button
       type="button"
-      className={cn(styles.photo, styles.interactive, className)}
+      className={cn(styles.photo, styles.interactive, blurStyle && styles.hasBlur, className)}
+      style={blurStyle}
       data-comparing={comparing ? "true" : undefined}
       aria-label={label}
       aria-describedby={reference ? hintId : undefined}

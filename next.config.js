@@ -6,6 +6,17 @@ import "./src/env.js";
 
 /** @type {import("next").NextConfig} */
 const config = {
+  async headers() {
+    return [
+      {
+        source: "/closed-snow-sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/closed-snow" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/.well-known/api-catalog", destination: "/api/agent/api-catalog" },

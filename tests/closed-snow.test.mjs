@@ -51,6 +51,20 @@ test("real camera golden feeds retain native views, clear references and approve
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
+test("invalid optional previews preserve the full-size camera feed", async () => {
+  const manifest = JSON.parse(await readFile(new URL("fixtures/closed-snow/morning.json", import.meta.url)));
+  const original = manifest.entries[0];
+  const feed = await loadFeed("morning", async () => Response.json({
+    ...manifest,
+    entries: [{ ...original, thumbnail: { file: "missing.webp" }, blurDataUrl: "invalid" }],
+  }));
+
+  assert.equal(feed.issue, null);
+  assert.equal(feed.entries[0].image.file, original.image.file);
+  assert.equal(feed.entries[0].thumbnail, undefined);
+  assert.equal(feed.entries[0].blurDataUrl, undefined);
+});
+
 const recordedBuild = "2026-11-16T20:00:00.000Z";
 const recordedNow = () => Date.parse(recordedBuild);
 

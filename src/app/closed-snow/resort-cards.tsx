@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import {
   AlertTriangle,
@@ -78,10 +79,14 @@ import type { ForecastDay, ForecastFeed, ResortForecast } from "@/lib/closed-sno
 import { comparePinnedFirst } from "@/lib/closed-snow-pins";
 import { listCameraClips, pickDefaultClip } from "@/lib/closed-snow-cameras";
 import type { CameraMode, ResortFilters } from "@/lib/closed-snow-preferences";
-import { ForecastStagger } from "./forecast-stagger";
 import viewer from "./snow.module.css";
 import styles from "./resort-cards.module.css";
 import { StakePhoto } from "./stake-photo";
+
+const ForecastStagger = dynamic(
+  () => import("./forecast-stagger").then((mod) => mod.ForecastStagger),
+  { ssr: false },
+);
 
 export type OpenCameraTarget = {
   resortId: string;
@@ -366,6 +371,7 @@ function StakeMedia({
   nowView,
   activeMode,
   playingClip,
+  priority = false,
   showHoldHint = false,
   onSelectMode,
   onPlayClip,
@@ -380,6 +386,7 @@ function StakeMedia({
   nowView: View | null;
   activeMode: CameraMode;
   playingClip: Clip["kind"] | undefined;
+  priority?: boolean;
   showHoldHint?: boolean;
   onSelectMode: (next: CameraMode) => void;
   onPlayClip: (kind: Clip["kind"]) => void;
@@ -439,6 +446,8 @@ function StakeMedia({
     <div className={styles.media}>
       <StakePhoto
         frame={activeView.camera}
+        loading={priority ? "eager" : "lazy"}
+        preferThumbnail
         reference={activeView.camera.clearedReference}
         className={styles.stake}
         onOpen={(button) =>
@@ -779,7 +788,7 @@ export function AvailableStakes({
   );
   return (
     <section className={styles.cards} aria-label="Available stake images">
-      {orderedIds.map(([id, entry]) => {
+      {orderedIds.map(([id, entry], index) => {
         const isPinned = pinnedResorts.includes(id);
         const chosen = overrides[id] ?? mode;
         const activeMode: CameraMode =
@@ -797,6 +806,7 @@ export function AvailableStakes({
           >
             <StakeMedia
               resortId={id}
+              priority={index === 0}
               name={entry.name}
               morningView={entry.morning}
               nowView={entry.now}
@@ -1005,6 +1015,7 @@ function ResortCard({
   nowView,
   activeMode,
   playingClip,
+  priority = false,
   showHoldHint = false,
   onSelectMode,
   onPlayClip,
@@ -1031,6 +1042,7 @@ function ResortCard({
   nowView: View | null;
   activeMode: CameraMode;
   playingClip: Clip["kind"] | undefined;
+  priority?: boolean;
   showHoldHint?: boolean;
   onSelectMode: (next: CameraMode) => void;
   onPlayClip: (kind: Clip["kind"]) => void;
@@ -1109,6 +1121,7 @@ function ResortCard({
         nowView={nowView}
         activeMode={activeMode}
         playingClip={playingClip}
+        priority={priority}
         showHoldHint={showHoldHint}
         onSelectMode={onSelectMode}
         onPlayClip={onPlayClip}
@@ -1969,7 +1982,7 @@ export function ResortCards({
         <div className={styles.cards} data-scale={scale}>
           {(() => {
             let shownHoldHint = false;
-            return visibleResorts.map((resort) => {
+            return visibleResorts.map((resort, index) => {
               const morningView = leadView(resort, morning);
               const nowView = currentView(resort.resortId, current);
               const chosen = overrides[resort.resortId] ?? mode;
@@ -1993,6 +2006,7 @@ export function ResortCards({
                   nowView={nowView}
                   activeMode={activeMode}
                   playingClip={playback?.resortId === resort.resortId ? playback.kind : undefined}
+                  priority={index === 0}
                   showHoldHint={showHoldHint}
                   onSelectMode={(next) => {
                     setPlayback((prev) => (prev?.resortId === resort.resortId ? null : prev));
