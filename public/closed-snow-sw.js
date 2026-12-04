@@ -34,7 +34,7 @@ worker.addEventListener("install", (event) => {
   event.waitUntil(
     fetch(SHELL_URL, { cache: "reload" })
       .then((response) => {
-        if (isHtml(response)) return store(SHELL_CACHE, SHELL_URL, response);
+        if (isHtml(response)) return cacheShellWithAssets(response);
       })
       .catch(() => {})
       .then(() => worker.skipWaiting()),
@@ -69,27 +69,48 @@ function respond(event, result) {
 }
 
 /**
+ * @param {Response} response
+ */
+async function cacheShellWithAssets(response) {
+  const html = await response.clone().text();
+  const matches = html.match(/\/_next\/static\/[^"'\\)\s]+\.(?:js|css)/g) ?? [];
+  const assetUrls = Array.from(
+    new Set(matches.map((path) => new URL(path, worker.location.origin).href)),
+  );
+  await Promise.all(
+    assetUrls.map(async (assetUrl) => {
+      if (await read(STATIC_CACHE, assetUrl)) return;
+      const assetRes = await fetch(assetUrl);
+      if (!assetRes.ok || assetRes.status === 206) {
+        throw new Error(`Failed to precache ${assetUrl}`);
+      }
+      await store(STATIC_CACHE, assetUrl, assetRes, 80);
+    }),
+  );
+  await store(SHELL_CACHE, SHELL_URL, response);
+}
+
+/**
  * @param {Request} request
  * @param {boolean} forceUpdate
  */
 async function serveShell(request, forceUpdate) {
-  const cached = forceUpdate ? undefined : await read(SHELL_CACHE, SHELL_URL);
+  const cached = await read(SHELL_CACHE, SHELL_URL);
   const network = fetch(request)
     .then((response) => {
       if (!isHtml(response)) return { response };
-      if (forceUpdate) {
-        return {
-          response,
-          update: caches.open(SHELL_CACHE).then((cache) => cache.delete(SHELL_URL)).catch(() => {}),
-        };
-      }
-      const update = request.url === SHELL_URL
-        ? store(SHELL_CACHE, SHELL_URL, response.clone()).catch(() => {})
+      const shouldCache = forceUpdate || request.url === SHELL_URL;
+      const update = shouldCache
+        ? cacheShellWithAssets(response.clone()).catch(() => {})
         : undefined;
       return { response, update };
     });
-  if (cached) return { response: cached, update: network.then(({ update }) => update) };
-  return network.catch(() => ({ response: new Response("Offline", { status: 503 }) }));
+  if (!forceUpdate && cached) {
+    return { response: cached, update: network.then(({ update }) => update) };
+  }
+  return network.catch(() => ({
+    response: cached ?? new Response("Offline", { status: 503 }),
+  }));
 }
 
 /**
