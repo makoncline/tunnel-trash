@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "node:http";
-import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportedSnowByDate, reportOf, reportStake, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
+import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportedSnowByDate, reportOf, reportStake, skiDayHeading, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
 import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, roadsSchema, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 import { briefSchema } from "../src/lib/closed-snow-brief.ts";
@@ -650,4 +650,11 @@ test("upcomingForecastWindow shares exact 7-day forecast dates and totals across
   assert.equal(gappedWin.days[2].entry, null);
   assert.equal(gappedWin.complete, false);
   assert.equal(gappedWin.total, null);
+});
+
+test("skiDayHeading labels post-closing rolled dates with For", () => {
+  const thursdayEvening = Date.parse("2026-12-04T04:55:00Z"); // 2026-12-03 21:55 MT
+  assert.equal(skiDayHeading("2026-12-03", thursdayEvening), "Thu, Dec 3");
+  assert.equal(skiDayHeading("2026-12-04", thursdayEvening), "For Fri, Dec 4");
+  assert.equal(skiDayHeading(null, thursdayEvening), null);
 });
