@@ -99,6 +99,11 @@ test("valid URL controls take precedence without changing saved preferences", ()
     resortId: "copper",
   });
   assert.deepEqual(saved, sameDay);
+  assert.equal(
+    initialPreferences(defaultPreferences, new URL(`${page}?new=1`), beforeMidnight)
+      .filters.newSnowOnly,
+    true,
+  );
   const nextDayUrl = new URL(`${page}?mode=now&pass=all#beaver%2Dcreek`);
   assert.deepEqual(initialPreferences(saved, nextDayUrl, atMidnight), {
     mode: "now",

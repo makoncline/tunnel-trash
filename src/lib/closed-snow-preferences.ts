@@ -127,7 +127,7 @@ export function initialPreferences(
       pass: option(passFilters, params.get("pass")) ?? saved.filters.pass,
       sortBy: option(sortOptions, params.get("sort")) ?? saved.filters.sortBy,
       openOnly: params.get("open") === "1" || saved.filters.openOnly,
-      newSnowOnly: params.get("snow") === "1" || saved.filters.newSnowOnly,
+      newSnowOnly: params.get("new") === "1" || params.get("snow") === "1" || saved.filters.newSnowOnly,
     },
     resortId: resortFromUrl(url),
   };

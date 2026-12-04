@@ -171,3 +171,80 @@ worker.addEventListener("fetch", (event) => {
     respond(event, serveFeed(request));
   }
 });
+
+const NOTIFICATION_ICON = "/closed-snow-icon-192.png?v=2";
+
+/** @param {unknown} value */
+function closedSnowUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value, worker.location.origin);
+    if (url.origin === worker.location.origin &&
+        (url.pathname === "/closed-snow" || url.pathname.startsWith("/closed-snow/"))) {
+      return url;
+    }
+  } catch {}
+  return null;
+}
+
+/** @param {unknown} count */
+async function updateAppBadge(count) {
+  try {
+    if (count === 0 && "clearAppBadge" in worker.navigator) {
+      await worker.navigator.clearAppBadge();
+    } else if (typeof count === "number" && Number.isFinite(count) &&
+               count > 0 && "setAppBadge" in worker.navigator) {
+      await worker.navigator.setAppBadge(count);
+    }
+  } catch {
+    // Badging support can depend on the browser and install state.
+  }
+}
+
+worker.addEventListener("push", (event) => {
+  /** @type {{title?: unknown, body?: unknown, url?: unknown, badge?: unknown, tag?: unknown}} */
+  let payload = {};
+  if (event.data) {
+    try {
+      const data = event.data.json();
+      if (data && typeof data === "object") payload = data;
+      else if (typeof data === "string") payload = { body: data };
+    } catch {
+      payload = { body: event.data.text() };
+    }
+  }
+  const title = typeof payload.title === "string" && payload.title ? payload.title : "Closed Snow";
+  const target = closedSnowUrl(payload.url);
+  event.waitUntil(Promise.all([
+    worker.registration.showNotification(title, {
+      body: typeof payload.body === "string" ? payload.body : "",
+      icon: NOTIFICATION_ICON,
+      badge: NOTIFICATION_ICON,
+      tag: typeof payload.tag === "string" && payload.tag ? payload.tag : "closed-snow",
+      data: { url: target ? target.pathname + target.search + target.hash : "/closed-snow" },
+    }),
+    updateAppBadge(payload.badge),
+  ]));
+});
+
+/** @param {URL} target */
+async function openNotificationTarget(target) {
+  const clients = await worker.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const existing = clients.find((client) => client.url === target.href)
+    ?? clients.find((client) => closedSnowUrl(client.url));
+  if (existing) {
+    try {
+      const client = existing.url === target.href ? existing : await existing.navigate(target.href);
+      if (client) return await client.focus();
+    } catch {
+      // The window can close while the notification opens.
+    }
+  }
+  return worker.clients.openWindow(target.href);
+}
+
+worker.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = closedSnowUrl(event.notification.data?.url) ?? new URL(SHELL_URL);
+  event.waitUntil(Promise.all([updateAppBadge(0), openNotificationTarget(target)]));
+});

@@ -11,11 +11,26 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.tunnel-trash.com"),
   title: "Closed Snow · Tunnel Trash",
   description: "Where to ski today: snow stakes, reported snow and base depth.",
-  manifest: "/closed-snow.webmanifest?v=2",
+  manifest: "/closed-snow.webmanifest?v=3",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "Closed Snow",
+    startupImage: ([
+      [375, 667, 2],
+      [375, 812, 3],
+      [390, 844, 3],
+      [393, 852, 3],
+      [402, 874, 3],
+      [414, 896, 2],
+      [414, 896, 3],
+      [428, 926, 3],
+      [430, 932, 3],
+      [440, 956, 3],
+    ] as const).map(([width, height, ratio]) => ({
+      url: `/closed-snow-splash-${width * ratio}x${height * ratio}.png`,
+      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
+    })),
   },
   icons: {
     apple: [
