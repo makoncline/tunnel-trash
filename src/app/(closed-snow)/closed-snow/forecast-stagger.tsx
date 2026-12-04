@@ -7,9 +7,8 @@ import {
   offsetDate,
   reportedSnowByDate,
   upcomingForecastWindow,
-  type Camera,
-  type ResortConditions,
-} from "@/lib/closed-snow";
+} from "@/lib/closed-snow-display";
+import type { Camera, ResortConditions } from "@/lib/closed-snow";
 import type { ForecastDay, ResortForecast } from "@/lib/closed-snow-forecast";
 import styles from "./forecast-stagger.module.css";
 

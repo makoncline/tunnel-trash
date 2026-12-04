@@ -1,7 +1,8 @@
 "use client";
 
 import { AlertTriangle, ChevronRight, ExternalLink } from "lucide-react";
-import { isMajorRoadAlert, type RoadAlert, type RoadsFeed } from "@/lib/closed-snow-roads";
+import { isMajorRoadAlert } from "@/lib/closed-snow-road-display";
+import type { RoadAlert, RoadsFeed } from "@/lib/closed-snow-roads";
 import styles from "./snow.module.css";
 
 const alertClock = new Intl.DateTimeFormat("en-US", {

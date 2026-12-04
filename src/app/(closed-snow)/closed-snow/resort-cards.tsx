@@ -1,36 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type UIEvent } from "react";
 import {
   AlertTriangle,
   Car,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  ChevronsDown,
-  ChevronsUp,
-  ExternalLink,
   Maximize2,
-  Minus,
   Pin,
   Play,
   Square,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   assetUrl,
   denverDateString,
@@ -39,7 +18,6 @@ import {
   freshSnowRank,
   hasStakeSnow,
   isSameCapture,
-  loadTimeline,
   matchingSnowBand,
   reportedSnowByDate,
   reportedSnowForDay,
@@ -49,31 +27,27 @@ import {
   stakeContradictsReport,
   stakeShowsUnreportedSnow,
   upcomingForecastWindow,
-  type Camera,
-  type Clip,
-  type ClipTimeline,
   type Conditions,
-  type Depth,
   type Feed,
   type ReportedSnowDay,
-  type ResortConditions,
+} from "@/lib/closed-snow-display";
+import type {
+  Camera,
+  Clip,
+  ClipTimeline,
+  ResortConditions,
 } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import {
-  cleanSurfaceCondition,
   driveSeverity,
   driveTrendLabel,
   driveTrendLevel,
   formatDelayMinutes,
   formatDriveMinutes,
   isMajorRoadAlert,
-  shortAlertLocation,
   surfaceLabel,
-  type DriveInfo,
-  type DriveTrendLevel,
-  type ResortRoadEntry,
-  type RoadsFeed,
-} from "@/lib/closed-snow-roads";
+} from "@/lib/closed-snow-road-display";
+import type { ResortRoadEntry, RoadsFeed } from "@/lib/closed-snow-roads";
 import type { SkiDay } from "@/lib/closed-snow-weather";
 import type { ForecastDay, ForecastFeed, ResortForecast } from "@/lib/closed-snow-forecast";
 import { comparePinnedFirst } from "@/lib/closed-snow-pins";
@@ -82,11 +56,16 @@ import type { CameraMode, ResortFilters } from "@/lib/closed-snow-preferences";
 import viewer from "./snow.module.css";
 import styles from "./resort-cards.module.css";
 import { StakePhoto } from "./stake-photo";
+import {
+  basisNames, captionNames, clockTime, DriveTrendIcon, inches, longDate, missingInches, shortStamp,
+  stamp, statusPageUrl, zone,
+} from "./resort-format";
 
-const ForecastStagger = dynamic(
-  () => import("./forecast-stagger").then((mod) => mod.ForecastStagger),
+const ResortDetails = dynamic(
+  () => import("./resort-details").then((mod) => mod.ResortDetails),
   { ssr: false },
 );
+const DriveMenu = lazy(() => import("./drive-menu").then(({ DriveMenu }) => ({ default: DriveMenu })));
 
 export type OpenCameraTarget = {
   resortId: string;
@@ -107,96 +86,9 @@ export const RESORT_PASSES: Record<string, "epic" | "ikon"> = {
   steamboat: "ikon",
 };
 
-const RESORT_DESTINATIONS: Record<string, string> = {
-  vail: "Vail Ski Resort, Vail, CO",
-  "beaver-creek": "Beaver Creek Resort, Avon, CO",
-  breckenridge: "Breckenridge Ski Resort, Breckenridge, CO",
-  keystone: "Keystone Resort, Keystone, CO",
-  copper: "Copper Mountain Resort, Frisco, CO",
-  "arapahoe-basin": "Arapahoe Basin Ski Area, Dillon, CO",
-  loveland: "Loveland Ski Area, Georgetown, CO",
-  "winter-park": "Winter Park Resort, Winter Park, CO",
-  eldora: "Eldora Mountain Resort, Nederland, CO",
-  steamboat: "Steamboat Ski Resort, Steamboat Springs, CO",
-};
-
-function appleMapsUrl(resortId: string, name: string): string {
-  const destination = RESORT_DESTINATIONS[resortId] ?? `${name} Ski Resort, CO`;
-  return `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}&dirflg=d`;
-}
-function googleMapsUrl(resortId: string, name: string): string {
-  const destination = RESORT_DESTINATIONS[resortId] ?? `${name} Ski Resort, CO`;
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
-}
-
 type Day = ResortConditions["history"][number];
 type View = { camera: Camera; basis: string; title: string };
 
-const zone = "America/Denver";
-const longFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: zone,
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZoneName: "short",
-});
-const partsFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: zone,
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-const stamp = (at: string | null) =>
-  at ? longFormat.format(new Date(at)) : "Time not supplied";
-const longDate = (date: string) =>
-  dateFormat.format(new Date(`${date}T12:00:00Z`));
-const round = (n: number) => Number(n.toFixed(1)).toString();
-const inches = (value: Depth | null) =>
-  !value
-    ? "—"
-    : `${round(value.min)}${value.min === value.max ? "" : `–${round(value.max)}`}″`;
-const missingInches = (value: Depth | null) =>
-  value ? inches(value) : "— (missing)";
-const basisNames = {
-  "before-clearing": "Before clearing",
-  "at-opening": "At opening",
-  "so-far": "Overnight so far",
-  manual: "Selected by you",
-};
-const captionNames: Record<string, string> = {
-  "before-clearing": "Before clear",
-  "at-opening": "Opening",
-  "so-far": "Overnight",
-  manual: "Morning",
-};
-
-function parts(at: string) {
-  return Object.fromEntries(
-    partsFormat
-      .formatToParts(new Date(at))
-      .map((part) => [part.type, part.value]),
-  );
-}
-function shortStamp(at: string, now: number) {
-  const p = parts(at);
-  const date =
-    now - Date.parse(at) < 6 * 86_400_000 ? p.weekday : `${p.month} ${p.day}`;
-  return `${date} ${p.hour}:${p.minute}${p.dayPeriod === "AM" ? "a" : "p"}`;
-}
-function clockTime(at: string) {
-  const p = parts(at);
-  return `${p.hour}:${p.minute}${p.dayPeriod === "AM" ? "a" : "p"}`;
-}
 function isStale(camera: Camera, now: number) {
   return (
     camera.stale ||
@@ -229,11 +121,6 @@ function currentView(resortId: string, current: Feed): View | null {
 function cameraStamp(camera: Camera) {
   return `${camera.timeBasis === "unknown" ? "Fetched " : ""}${stamp(camera.capturedAt)}`;
 }
-function statusPageUrl(resort: ResortConditions): string {
-  const source = resort.operatingStatus.source;
-  if (source && !/\/api\//i.test(source)) return source;
-  return resort.reportUrl;
-}
 function hasNewSnow(resort: ResortConditions, morningView: View | null): boolean {
   const fresh = freshSnowOf(resort);
   const verdictStake = reportStake(resort, morningView?.camera);
@@ -264,7 +151,8 @@ function InlineCardClip({
 
   useEffect(() => {
     let cancelled = false;
-    loadTimeline(clip.timeline.file)
+    import("@/lib/closed-snow")
+      .then(({ loadTimeline }) => loadTimeline(clip.timeline.file))
       .then((data) => {
         if (!cancelled) setTimeline(data);
       })
@@ -533,36 +421,6 @@ function StakeMedia({
 const weatherDay = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" });
 const range = (low: number, high: number) => (low === high ? `${low}` : `${low}–${high}`);
 
-function DriveTrendIcon({
-  level,
-  size = 12,
-}: {
-  level: DriveTrendLevel;
-  size?: number;
-}) {
-  const toneClass =
-    level === "rising-fast"
-      ? styles.trendRisingFast
-      : level === "rising"
-        ? styles.trendRising
-        : level === "steady"
-          ? styles.trendSteady
-          : styles.trendFalling;
-  const className = `${styles.driveTrend} ${toneClass}`;
-  switch (level) {
-    case "rising-fast":
-      return <ChevronsUp size={size} className={className} aria-hidden="true" />;
-    case "rising":
-      return <ChevronUp size={size} className={className} aria-hidden="true" />;
-    case "steady":
-      return <Minus size={size - 1} className={className} aria-hidden="true" />;
-    case "falling":
-      return <ChevronDown size={size} className={className} aria-hidden="true" />;
-    case "falling-fast":
-      return <ChevronsDown size={size} className={className} aria-hidden="true" />;
-  }
-}
-
 function StakeWeather({
   resortId,
   name,
@@ -582,6 +440,7 @@ function StakeWeather({
   onOpenDetails?: (button: HTMLButtonElement) => void;
   recordAction: RecordAnalyticsAction;
 }) {
+  const [menuActivation, setMenuActivation] = useState<"keyboard" | "pointer" | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const day = forecast?.resorts.find((entry) => entry.resortId === resortId);
   const weekday = forecast ? weatherDay.format(new Date(forecast.startsAt)) : null;
@@ -600,7 +459,7 @@ function StakeWeather({
     road?.chainLaw ? "Chain law" : null,
     road?.tractionLaw ? "Traction law" : null,
     !road?.closed && surface && surface !== "Dry" ? surface : null,
-  ].filter(Boolean);
+  ].filter((tag): tag is string => Boolean(tag));
   const pillClass = [
     styles.driveLink,
     drive || road?.closed ? styles.drivePill : "",
@@ -618,6 +477,46 @@ function StakeWeather({
     .filter(Boolean)
     .join(" · ");
 
+  const trigger = (
+    <button
+      ref={triggerRef}
+      type="button"
+      className={pillClass}
+      aria-haspopup="menu"
+      onClick={menuActivation ? undefined : (event) => setMenuActivation(event.detail ? "pointer" : "keyboard")}
+      onKeyDown={menuActivation ? undefined : (event) => {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          setMenuActivation("keyboard");
+        }
+      }}
+      aria-label={
+        driveSummary
+          ? `Driving directions to ${name} (${driveSummary})`
+          : `Driving directions to ${name}`
+      }
+      title={driveSummary ? `${driveSummary} · Open directions` : `Directions to ${name}`}
+    >
+      <Car size={13} aria-hidden="true" />
+      {road?.closed ? (
+        <span className={styles.driveTime}>Closed</span>
+      ) : (
+        drive && (
+          <>
+            <span className={styles.driveTime}>
+              {formatDriveMinutes(drive.travelSeconds)}
+            </span>
+            {delayText && <span className={styles.driveDelay}>{delayText}</span>}
+            {trendLevel && <DriveTrendIcon level={trendLevel} />}
+          </>
+        )
+      )}
+      {road && !road.closed && hasMajorAlert && (
+        <AlertTriangle size={11} className={styles.driveAlertIcon} aria-hidden="true" />
+      )}
+    </button>
+  );
+
   return (
     <div className={styles.weatherRow}>
       {forecast && day && weekday ? (
@@ -632,107 +531,27 @@ function StakeWeather({
       ) : (
         <span />
       )}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            ref={triggerRef}
-            type="button"
-            className={pillClass}
-            aria-label={
-              driveSummary
-                ? `Driving directions to ${name} (${driveSummary})`
-                : `Driving directions to ${name}`
-            }
-            title={driveSummary ? `${driveSummary} · Open directions` : `Directions to ${name}`}
-          >
-            <Car size={13} aria-hidden="true" />
-            {road?.closed ? (
-              <span className={styles.driveTime}>Closed</span>
-            ) : (
-              drive && (
-                <>
-                  <span className={styles.driveTime}>
-                    {formatDriveMinutes(drive.travelSeconds)}
-                  </span>
-                  {delayText && <span className={styles.driveDelay}>{delayText}</span>}
-                  {trendLevel && <DriveTrendIcon level={trendLevel} />}
-                </>
-              )
-            )}
-            {road && !road.closed && hasMajorAlert && (
-              <AlertTriangle size={11} className={styles.driveAlertIcon} aria-hidden="true" />
-            )}
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          sideOffset={6}
-          className={styles.driveMenu}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <DropdownMenuLabel className={styles.driveMenuLabel}>
-            Directions · {name}
-          </DropdownMenuLabel>
-          {(drive !== null || roadTags.length > 0) && (
-            <div className={styles.driveMenuMeta}>
-              {drive && (
-                <span>
-                  From {originName}: {formatDriveMinutes(drive.travelSeconds)}
-                  {delayText ? ` (${delayText})` : ""}
-                  {trendLevel ? ` · ${driveTrendLabel(trendLevel)}` : ""} · {shortStamp(drive.capturedAt, now)}
-                </span>
-              )}
-              {roadTags.length > 0 && <span>{roadTags.join(" · ")}</span>}
-            </div>
-          )}
-          {onOpenDetails && hasDriveDetails && (
-            <DropdownMenuItem
-              className={styles.driveMenuItem}
-              onSelect={() => {
-                if (triggerRef.current) onOpenDetails(triggerRef.current);
-              }}
-            >
-              <span>Traffic trend &amp; alerts</span>
-              <ChevronRight size={13} aria-hidden="true" />
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem asChild className={styles.driveMenuItem}>
-            <a
-              href={appleMapsUrl(resortId, name)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => recordAction("directions_click", `${resortId}:apple`)}
-            >
-              <span>Apple Maps</span>
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className={styles.driveMenuItem}>
-            <a
-              href={googleMapsUrl(resortId, name)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => recordAction("directions_click", `${resortId}:google`)}
-            >
-              <span>Google Maps</span>
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          </DropdownMenuItem>
-          {road && road.alerts.length > 0 && (
-            <DropdownMenuItem asChild className={styles.driveMenuItem}>
-              <a
-                href="https://maps.cotrip.org/"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => recordAction("directions_click", `${resortId}:cotrip`)}
-              >
-                <span>COtrip alerts ({road.alerts.length})</span>
-                <ExternalLink size={12} aria-hidden="true" />
-              </a>
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {menuActivation ? (
+        <Suspense fallback={trigger}>
+          <DriveMenu
+            trigger={trigger}
+            focusFirstItem={menuActivation === "keyboard"}
+            resortId={resortId}
+            name={name}
+            originName={originName}
+            now={now}
+            road={road}
+            drive={drive}
+            roadTags={roadTags}
+            delayText={delayText}
+            trendLevel={trendLevel}
+            onOpenDetails={onOpenDetails && hasDriveDetails ? () => {
+              if (triggerRef.current) onOpenDetails(triggerRef.current);
+            } : undefined}
+            recordAction={recordAction}
+          />
+        </Suspense>
+      ) : trigger}
     </div>
   );
 }
@@ -1311,423 +1130,6 @@ function ResortCard({
   );
 }
 
-function Note({
-  children,
-  warning = false,
-}: {
-  children: ReactNode;
-  warning?: boolean;
-}) {
-  return (
-    <p className={`${styles.note}${warning ? ` ${styles.warning}` : ""}`}>
-      {children}
-    </p>
-  );
-}
-function Source({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  );
-}
-
-const dayFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
-const dayName = (date: string) => dayFormat.format(new Date(`${date}T12:00:00Z`));
-const shortWindow = (label: string) => {
-  const hours = /\((\d+) hr\)/.exec(label)?.[1];
-  return hours ? `${hours}h` : "Overnight";
-};
-
-function statusLine(resort: ResortConditions, now: number) {
-  const operating = resort.operatingStatus;
-  if (operating.value === "unknown") return "Lift status unknown";
-  return [
-    operating.value === "open" ? "Open" : "Closed",
-    operating.lifts && `${operating.lifts.open}/${operating.lifts.total} lifts`,
-    operating.trails && `${operating.trails.open}/${operating.trails.total} trails`,
-    operating.reportedAt && shortStamp(operating.reportedAt, now),
-  ].filter(Boolean).join(" · ");
-}
-
-function DriveSparkline({ drive }: { drive: DriveInfo }) {
-  const samples = drive.samples;
-  if (samples.length < 2) return null;
-  const width = 280;
-  const height = 56;
-  const padX = 4;
-  const padY = 6;
-  const values = [...samples.map((s) => s.travelSeconds), drive.baselineSeconds];
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values, minVal + 300);
-  const times = samples.map((s) => Date.parse(s.at));
-  const minT = Math.min(...times);
-  const maxT = Math.max(...times, minT + 60_000);
-  const xOf = (t: number) =>
-    padX + ((t - minT) / (maxT - minT)) * (width - padX * 2);
-  const yOf = (v: number) =>
-    height - padY - ((v - minVal) / (maxVal - minVal)) * (height - padY * 2);
-  const points = samples
-    .map((sample) => `${xOf(Date.parse(sample.at)).toFixed(1)},${yOf(sample.travelSeconds).toFixed(1)}`)
-    .join(" ");
-  const baselineY = yOf(drive.baselineSeconds);
-  const last = samples.at(-1)!;
-  return (
-    <div className={styles.sparkWrap}>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className={styles.sparkSvg}
-        role="img"
-        aria-label={`Drive time trend from ${clockTime(samples[0]!.at)} to ${clockTime(last.at)}`}
-      >
-        <line
-          x1={padX}
-          x2={width - padX}
-          y1={baselineY}
-          y2={baselineY}
-          className={styles.sparkBaseline}
-        />
-        <polyline points={points} className={styles.sparkLine} />
-        <circle
-          cx={xOf(Date.parse(last.at))}
-          cy={yOf(last.travelSeconds)}
-          r={3}
-          className={styles.sparkDot}
-        />
-      </svg>
-      <div className={styles.sparkLabels}>
-        <span>{clockTime(samples[0]!.at)}</span>
-        <span>Normal {formatDriveMinutes(drive.baselineSeconds)}</span>
-        <span>{clockTime(last.at)}</span>
-      </div>
-    </div>
-  );
-}
-
-function MoreDetails({
-  resort,
-  morningCamera,
-  roadEntry,
-  forecast,
-  originName,
-  now,
-  openDay,
-  recordAction,
-}: {
-  resort: ResortConditions;
-  morningCamera?: Camera;
-  roadEntry: ResortRoadEntry | null;
-  forecast: ResortForecast | null;
-  originName: string;
-  now: number;
-  openDay: (day: Day) => void;
-  recordAction: RecordAnalyticsAction;
-}) {
-  const todayDate = denverDateString(now);
-  const reportedDays = reportedSnowByDate(resort, todayDate, morningCamera);
-  const report = resort.report.data;
-  const saved = resort.report.status !== "current";
-  const snowpack = resort.snowpack.data;
-  const percent =
-    resort.snowpack.freshness.normal === "current" ? snowpack.percentOfNormal : null;
-  const measuredAt = snowpack.swe?.reportedAt ?? snowpack.stationDepth?.reportedAt ?? null;
-  const statusUrl = statusPageUrl(resort);
-  const drive = roadEntry?.drive ?? null;
-  const road = roadEntry?.road ?? null;
-  const delayText = drive ? formatDelayMinutes(drive.delaySeconds) : null;
-  const surface = road ? surfaceLabel(road.surface) : null;
-  const cleanedCondition = cleanSurfaceCondition(road?.worstCondition ?? null);
-  const trendLevel = drive ? driveTrendLevel(drive.trend30mSeconds) : null;
-  const trendMinutes =
-    drive?.trend30mSeconds !== null && drive?.trend30mSeconds !== undefined
-      ? Math.round(drive.trend30mSeconds / 60)
-      : null;
-  const detailAlerts = (() => {
-    if (!road?.alerts.length) return [];
-    const seen = new Set<string>();
-    return road.alerts.flatMap((alert) => {
-      const location = shortAlertLocation(alert.summary);
-      const dedupeKey = `${alert.route}|${alert.title}|${location ?? ""}`;
-      if (seen.has(dedupeKey)) return [];
-      seen.add(dedupeKey);
-      return [{ ...alert, location }];
-    });
-  })();
-  return (
-    <>
-      <nav className={styles.actions} aria-label={`${resort.name} links`}>
-        <a href={resort.reportUrl} target="_blank" rel="noreferrer">Snow report ↗</a>
-        {statusUrl !== resort.reportUrl && (
-          <a href={statusUrl} target="_blank" rel="noreferrer">Lifts & trails ↗</a>
-        )}
-        <a
-          href={appleMapsUrl(resort.resortId, resort.name)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => recordAction("directions_click", `${resort.resortId}:apple`)}
-        >
-          Apple Maps ↗
-        </a>
-        <a
-          href={googleMapsUrl(resort.resortId, resort.name)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => recordAction("directions_click", `${resort.resortId}:google`)}
-        >
-          Google Maps ↗
-        </a>
-      </nav>
-      <section className={styles.section} aria-label="Resort report">
-        {report ? (
-          <>
-            <dl className={styles.totals}>
-              {(
-                [
-                  ["24h", "24 hours", report.snow24],
-                  [shortWindow(resort.overnightLabel), resort.overnightLabel, report.overnight],
-                  ["48h", "48 hours", report.snow48],
-                  ["7d", "7 days", report.snow7],
-                  ["Base", "Base depth", report.base],
-                ] as const
-              ).map(([label, full, value]) => (
-                <div key={full}>
-                  <dt title={full}>{label}</dt>
-                  <dd>{inches(value)}</dd>
-                </div>
-              ))}
-            </dl>
-            <Note warning={saved}>
-              {saved ? "Saved report · " : ""}
-              {report.reportedAt ? `Reported ${shortStamp(report.reportedAt, now)}` : "Report time not supplied"}
-            </Note>
-          </>
-        ) : (
-          <Note warning>No resort report yet today.</Note>
-        )}
-        {resort.report.error && <Note warning>{resort.report.error}</Note>}
-      </section>
-      {forecast && forecast.runs.length > 0 && (
-        <section className={styles.section} aria-label="Snow forecast">
-          <ForecastStagger
-            resort={resort}
-            forecast={forecast}
-            morningCamera={morningCamera}
-            now={now}
-          />
-        </section>
-      )}
-      {(drive !== null || (road !== null && (road.surface !== "unknown" || road.alerts.length > 0))) && (
-        <section className={styles.section} aria-label="Drive and road conditions">
-          <div className={styles.sectionHeading}>
-            <h4>Drive & roads</h4>
-            <a
-              href="https://maps.cotrip.org/"
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => recordAction("directions_click", `${resort.resortId}:cotrip`)}
-            >
-              COtrip ↗
-            </a>
-          </div>
-          {drive && (
-            <div className={styles.driveHeadline}>
-              <strong>{formatDriveMinutes(drive.travelSeconds)}</strong>
-              <span className={styles.muted}>from {originName}</span>
-              {delayText && (
-                <span
-                  className={
-                    drive.delaySeconds >= 1800 ? styles.roadChipSevere : styles.roadChipWarn
-                  }
-                >
-                  {delayText} traffic
-                </span>
-              )}
-              {trendLevel && (
-                <span className={styles.roadChip}>
-                  <DriveTrendIcon level={trendLevel} size={13} />
-                  <span>
-                    {driveTrendLabel(trendLevel)}
-                    {trendMinutes !== null && trendMinutes !== 0
-                      ? ` (${trendMinutes > 0 ? `+${trendMinutes}` : trendMinutes}m/30m)`
-                      : ""}
-                  </span>
-                </span>
-              )}
-            </div>
-          )}
-          {drive && <DriveSparkline drive={drive} />}
-          {drive && drive.samples.length < 2 && (
-            <Note>
-              Normal {formatDriveMinutes(drive.baselineSeconds)} · Updated {shortStamp(drive.capturedAt, now)}
-            </Note>
-          )}
-          {road && (
-            <div className={styles.roadBadges}>
-              {road.closed && <span className={styles.roadChipSevere}>Road closed</span>}
-              {road.chainLaw && <span className={styles.roadChipWarn}>Chain law</span>}
-              {road.tractionLaw && <span className={styles.roadChipWarn}>Traction law</span>}
-              {surface && !road.closed && (
-                <span
-                  className={
-                    road.surface === "icy" || road.surface === "snow"
-                      ? styles.roadChipWarn
-                      : styles.roadChip
-                  }
-                >
-                  {surface}
-                </span>
-              )}
-            </div>
-          )}
-          {cleanedCondition && road?.worstSegment && (
-            <Note>
-              {road.worstSegment}: {cleanedCondition}
-            </Note>
-          )}
-          {detailAlerts.length > 0 && (
-            <ul className={styles.detailAlerts}>
-              {detailAlerts.map((alert) => (
-                <li key={alert.id}>
-                  <strong>{alert.route}</strong> · {alert.title}
-                  {alert.location && (
-                    <span className={styles.detailAlertLoc}> — {alert.location}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      <section className={styles.section}>
-        <h4>Daily 24h snow</h4>
-        <ul className={styles.dayList}>
-          {[...resort.history].reverse().map((day) => {
-            const reported =
-              reportedDays.get(day.date) ??
-              reportedSnowForDay(resort, day, todayDate, morningCamera);
-            const snow = reported.depth;
-            const bare = reported.stakeBare;
-            return (
-              <li key={day.date}>
-                <button
-                  type="button"
-                  className={styles.dayRow}
-                  aria-label={`${longDate(day.date)}: ${missingInches(snow)} reported${bare ? " (stake looked bare)" : ""}. ${day.stake ? "Open saved stake image." : "No saved stake image."}`}
-                  onClick={() => openDay(day)}
-                >
-                  <span>{dayName(day.date)}</span>
-                  <strong
-                    className={
-                      bare
-                        ? styles.contradicted
-                        : snow
-                          ? undefined
-                          : styles.muted
-                    }
-                  >
-                    {snow ? inches(snow) : "—"}
-                  </strong>
-                  <span className={styles.muted}>
-                    {day.stake
-                      ? `${captionNames[day.stake.basis] ?? "Stake"} ${clockTime(day.stake.capturedAt)}${bare ? " · Stake bare" : ""}`
-                      : "No image"}
-                  </span>
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <details className={styles.sources}>
-        <summary>
-          <ChevronRight aria-hidden="true" /> Snowpack & sources
-        </summary>
-        <Note>
-          {snowpack.station.name} · {snowpack.station.elevationFeet.toLocaleString("en-US")} ft ·
-          about {snowpack.context.distanceMiles} mi away
-        </Note>
-        <Note>
-          Snow water {snowpack.swe ? `${snowpack.swe.value}″` : "—"}
-          {percent !== null && ` (${Math.round(percent)}% of the 1991–2020 median for this date)`}
-          {" · "}Depth {snowpack.stationDepth ? `${snowpack.stationDepth.value}″` : "—"}
-          {measuredAt && ` · ${shortStamp(measuredAt, now)}`}
-        </Note>
-        <Note>{snowpack.context.caveat}</Note>
-        <Note>
-          <Source href={snowpack.sourceUrl}>NRCS station ↗</Source>
-          {" · "}
-          {{ open: "Open for season", "not-yet-open": "Not open yet", closed: "Season closed" }[resort.season.status] ?? "Season status unknown"}
-          {" · "}
-          <Source href={resort.season.source}>Season source ↗</Source>
-        </Note>
-      </details>
-    </>
-  );
-}
-
-function DayDetails({
-  resort,
-  day,
-  morningCamera,
-  reference,
-  now,
-  onBack,
-}: {
-  resort: ResortConditions;
-  day: Day;
-  morningCamera?: Camera;
-  reference?: Camera["clearedReference"];
-  now: number;
-  onBack?: () => void;
-}) {
-  const stake = day.stake;
-  const archive = day.snow24Source;
-  const reportedAt = archive ? archive.reportedAt : day.reportedAt;
-  const reported = reportedSnowForDay(resort, day, denverDateString(now), morningCamera);
-  return (
-    <>
-      {onBack && (
-        <nav>
-          <button type="button" className={styles.back} onClick={onBack}>
-            <ChevronLeft aria-hidden="true" /> {resort.name}
-          </button>
-        </nav>
-      )}
-      <Note>
-        {reported.depth ? `${inches(reported.depth)} reported in 24h` : "No 24h report"}
-        {reportedAt && ` · ${shortStamp(reportedAt, now)}`}
-        {archive && <> · <Source href={archive.url}>{archive.name} ↗</Source></>}
-      </Note>
-      {stake ? (
-        <>
-          <Note>
-            {basisNames[stake.basis]} · {stake.timeBasis === "unknown" ? "Fetched " : ""}
-            {clockTime(stake.capturedAt)}
-            {stake.clearing &&
-              ` · cleared ${clockTime(stake.clearing.from)}–${clockTime(stake.clearing.to)}`}
-            {reference && " · hold the image for the clear stake"}
-          </Note>
-          <StakePhoto
-            className={styles.original}
-            frame={stake}
-            reference={reference}
-            label={`${resort.name} saved morning stake, ${stamp(stake.capturedAt)}`}
-            unavailable="The saved image file is unavailable. This date has no replacement image."
-          />
-        </>
-      ) : (
-        <Note warning>No saved stake image for this date.</Note>
-      )}
-    </>
-  );
-}
-
 export function ResortCards({
   conditions,
   morning,
@@ -2041,59 +1443,26 @@ export function ResortCards({
           })()}
         </div>
       )}
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(isOpen) => !isOpen && setDialog(null)}
-      >
-        {dialogOpen && dialogResort && (
-          <DialogContent
-            className={`${viewer.viewer} ${styles.dialog}`}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              returnFocus.current?.focus();
-            }}
-          >
-            <span className={viewer.viewerHandle} aria-hidden="true" />
-            <header className={viewer.viewerHeader}>
-              <DialogTitle>
-                {dialogDay
-                  ? `${dialogResort.name} · ${longDate(dialogDay.date)}`
-                  : dialogResort.name}
-              </DialogTitle>
-              <DialogDescription>
-                {dialogDay ? "Daily report and saved stake image" : statusLine(dialogResort, now)}
-              </DialogDescription>
-            </header>
-            <div className={viewer.viewerBody}>
-              {dialogDay ? (
-                <DayDetails
-                  key={dialogResort.resortId}
-                  resort={dialogResort}
-                  day={dialogDay}
-                  morningCamera={leadView(dialogResort, morning)?.camera}
-                  reference={reference}
-                  now={now}
-                  onBack={dialog?.fromDetails ? () => setDialog({ resortId: dialogResort.resortId, date: null }) : undefined}
-                />
-              ) : (
-                <MoreDetails
-                  resort={dialogResort}
-                  morningCamera={leadView(dialogResort, morning)?.camera}
-                  roadEntry={roadById.get(dialogResort.resortId) ?? null}
-                  forecast={forecastById.get(dialogResort.resortId) ?? null}
-                  originName={originName}
-                  now={now}
-                  openDay={(day) => {
-                    recordAction("day_open", dialogResort.resortId);
-                    setDialog({ resortId: dialogResort.resortId, date: day.date, fromDetails: true });
-                  }}
-                  recordAction={recordAction}
-                />
-              )}
-            </div>
-          </DialogContent>
-        )}
-      </Dialog>
+      {dialogOpen && dialogResort && (
+        <ResortDetails
+          resort={dialogResort}
+          day={dialogDay}
+          morningCamera={leadView(dialogResort, morning)?.camera}
+          reference={reference}
+          roadEntry={roadById.get(dialogResort.resortId) ?? null}
+          forecast={forecastById.get(dialogResort.resortId) ?? null}
+          originName={originName}
+          now={now}
+          onBack={dialog?.fromDetails ? () => setDialog({ resortId: dialogResort.resortId, date: null }) : undefined}
+          openDay={(day) => {
+            recordAction("day_open", dialogResort.resortId);
+            setDialog({ resortId: dialogResort.resortId, date: day.date, fromDetails: true });
+          }}
+          onClose={() => setDialog(null)}
+          restoreFocus={() => returnFocus.current?.focus()}
+          recordAction={recordAction}
+        />
+      )}
     </>
   );
 }

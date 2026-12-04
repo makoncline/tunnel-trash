@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { outlookEventSchema } from "./closed-snow-brief";
+import { outlookEventSchema } from "./closed-snow-brief.ts";
 
 const CLOSED_SNOW_ORIGIN =
   process.env.NEXT_PUBLIC_CLOSED_SNOW_ORIGIN ?? "https://closed-snow.makon.dev";
@@ -67,23 +67,7 @@ export type ForecastRun = z.infer<typeof forecastRunSchema>;
 export type ResortForecast = z.infer<typeof forecastResortSchema>;
 export type ForecastFeed = z.infer<typeof forecastSchema>;
 
-const denverDateFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Denver",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-export function currentForecast(forecast: ForecastFeed | null, at: number): boolean {
-  if (!forecast) return false;
-  const generated = Date.parse(forecast.generatedAt);
-  if (!Number.isFinite(generated) || generated > at) return false;
-  const today = denverDateFormat.format(at);
-  const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-  return forecast.date >= yesterday && forecast.date <= today;
-}
+export { currentForecast } from "./closed-snow-freshness.ts";
 
 export async function loadForecast(
   request: typeof fetch = fetch,
