@@ -22,12 +22,12 @@ const RESORT_DESTINATIONS: Record<string, string> = {
   steamboat: "Steamboat Ski Resort, Steamboat Springs, CO",
 };
 
-export function appleMapsUrl(resortId: string, name: string): string {
-  const destination = RESORT_DESTINATIONS[resortId] ?? `${name} Ski Resort, CO`;
+export function appleMapsUrl(resortId: string, name: string, mapsQuery?: string): string {
+  const destination = mapsQuery ?? RESORT_DESTINATIONS[resortId] ?? `${name} Ski Resort, CO`;
   return `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}&dirflg=d`;
 }
-export function googleMapsUrl(resortId: string, name: string): string {
-  const destination = RESORT_DESTINATIONS[resortId] ?? `${name} Ski Resort, CO`;
+export function googleMapsUrl(resortId: string, name: string, mapsQuery?: string): string {
+  const destination = mapsQuery ?? RESORT_DESTINATIONS[resortId] ?? `${name} Ski Resort, CO`;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
 }
 
