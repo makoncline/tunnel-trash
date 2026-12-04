@@ -2,12 +2,17 @@ import type { Brief } from "./closed-snow-brief.ts";
 import { denverDateString, offsetDate } from "./closed-snow-display.ts";
 import type { ForecastFeed } from "./closed-snow-forecast.ts";
 
-export function currentBrief(brief: Brief | null, at: number) {
+export function currentBrief(brief: Brief | null, at: number): boolean {
+  if (!brief) return false;
+  const generated = Date.parse(brief.generatedAt);
+  if (!Number.isFinite(generated) || generated > at) return false;
+  const today = denverDateString(at);
+  if (brief.date === today) return denverDateString(generated) === today;
+
   return (
-    !!brief &&
-    brief.date === denverDateString(at) &&
-    denverDateString(Date.parse(brief.generatedAt)) === brief.date &&
-    Date.parse(brief.generatedAt) <= at
+    brief.edition === "evening" &&
+    brief.date === offsetDate(today, -1) &&
+    at - generated <= 14 * 3_600_000
   );
 }
 
