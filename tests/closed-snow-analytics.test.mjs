@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   createAnalyticsTracker,
   createBrowserAnalyticsTracker,
+  readAnalyticsVisitorId,
 } from "../src/lib/closed-snow-analytics.ts";
 import {
   CLOSED_SNOW_ORIGIN,
@@ -81,7 +82,10 @@ function browser(t, { storage = memoryStorage(), navigator = {}, fetch, matchMed
 
 test("visitor stays the same across visits and sessions get new IDs", () => {
   const storage = memoryStorage();
+  assert.equal(readAnalyticsVisitorId(() => storage), undefined);
   const { tracker, events } = track({ storage: () => storage });
+  assert.equal(readAnalyticsVisitorId(() => storage), events[0].visitorId);
+  assert.equal(readAnalyticsVisitorId(() => { throw new Error("blocked"); }), undefined);
   tracker.pageView();
   assert.equal(events.length, 1);
   const [first] = events;

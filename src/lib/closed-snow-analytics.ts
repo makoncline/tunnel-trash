@@ -67,6 +67,16 @@ function parseVisitor(raw: string | null): Visitor | null {
   return null;
 }
 
+export function readAnalyticsVisitorId(
+  storage: () => Pick<Storage, "getItem"> = () => window.localStorage,
+): string | undefined {
+  try {
+    return parseVisitor(storage().getItem(visitorKey))?.visitorId;
+  } catch {
+    return undefined;
+  }
+}
+
 function identifyVisitor({
   storage,
   randomUUID,

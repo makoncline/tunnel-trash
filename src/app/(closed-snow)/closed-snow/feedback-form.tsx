@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { MessageSquarePlus } from "lucide-react";
+import { readAnalyticsVisitorId } from "@/lib/closed-snow-analytics";
 import { CLOSED_SNOW_ORIGIN } from "@/lib/closed-snow-display";
 import styles from "./snow.module.css";
 
@@ -32,7 +33,7 @@ export function FeedbackForm({
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackKind>("other");
   const [message, setMessage] = useState("");
-  const [contact, setContact] = useState("");
+  const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -44,7 +45,8 @@ export function FeedbackForm({
     setPending(true);
     setStatus(null);
     const trimmed = message.trim();
-    const trimmedContact = contact.trim();
+    const trimmedEmail = email.trim();
+    const visitorId = readAnalyticsVisitorId();
     const viewport =
       typeof window !== "undefined"
         ? `${window.innerWidth}x${window.innerHeight}`
@@ -67,12 +69,13 @@ export function FeedbackForm({
         body: JSON.stringify({
           kind,
           message: payloadMessage,
-          ...(trimmedContact ? { contact: trimmedContact } : {}),
+          ...(trimmedEmail ? { email: trimmedEmail } : {}),
+          ...(visitorId ? { visitorId } : {}),
         }),
       });
       if (response.status === 201) {
         setMessage("");
-        setContact("");
+        setEmail("");
         setStatus({ text: "Thanks. Your note is saved.", tone: "ok" });
         return;
       }
@@ -170,17 +173,17 @@ export function FeedbackForm({
                   autoFocus
                   required
                 />
-                <label htmlFor="snow-feedback-contact" className={styles.srOnly}>
-                  Email or X handle (optional)
+                <label htmlFor="snow-feedback-email" className={styles.srOnly}>
+                  Email (optional)
                 </label>
                 <input
-                  type="text"
-                  name="contact"
-                  id="snow-feedback-contact"
-                  value={contact}
-                  onChange={(event) => setContact(event.target.value)}
-                  placeholder="Email or @handle (optional — if you want a reply)"
-                  maxLength={120}
+                  type="email"
+                  name="email"
+                  id="snow-feedback-email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Email (optional — if you want a reply)"
+                  maxLength={254}
                 />
                 <div className={styles.feedbackActions}>
                   <button
