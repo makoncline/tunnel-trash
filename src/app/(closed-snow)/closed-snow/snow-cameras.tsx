@@ -760,6 +760,7 @@ export function SnowCameras({
                 ["all", "All"],
                 ["epic", "Epic"],
                 ["ikon", "Ikon"],
+                ["independent", "Indie"],
               ] as const
             ).map(([value, label]) => (
               <button

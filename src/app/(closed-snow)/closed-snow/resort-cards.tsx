@@ -75,7 +75,7 @@ export type OpenCameraTarget = {
 };
 type InlinePlayback = { resortId: string; kind: Clip["kind"] };
 
-export const RESORT_PASSES: Record<string, "epic" | "ikon"> = {
+export const RESORT_PASSES: Record<string, "epic" | "ikon" | "independent"> = {
   vail: "epic",
   "beaver-creek": "epic",
   breckenridge: "epic",
@@ -85,6 +85,8 @@ export const RESORT_PASSES: Record<string, "epic" | "ikon"> = {
   "arapahoe-basin": "ikon",
   eldora: "ikon",
   steamboat: "ikon",
+  loveland: "independent",
+  monarch: "independent",
 };
 
 type Day = ResortConditions["history"][number];
