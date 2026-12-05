@@ -357,6 +357,13 @@ export function skiDayHeading(date: string | null, now: number) {
   return formatted;
 }
 
+export function openTrailPercent(
+  trails: { open: number; total: number } | null | undefined,
+): number | null {
+  if (!trails || trails.total <= 0 || trails.open <= 0) return null;
+  return Math.max(1, Math.min(100, Math.round((trails.open / trails.total) * 100)));
+}
+
 export function conditionsFreshness(conditions: Conditions, now: number) {
   const age = now - Date.parse(conditions.builtAt ?? "");
   if (!conditions.entries.length || !Number.isFinite(age) || age < -5 * 60_000) {
