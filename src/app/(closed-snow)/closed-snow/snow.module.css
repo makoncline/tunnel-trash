@@ -166,9 +166,10 @@
 .feedbackKinds button{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px;font-weight:550;cursor:pointer}
 .feedbackKinds button:hover{color:var(--foreground);background:var(--line)}
 .feedbackKinds button[aria-pressed="true"]{background:var(--foreground);color:var(--background);font-weight:650}
-.feedbackForm textarea{box-sizing:border-box;width:100%;max-width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--foreground);font:inherit;font-size:16px;line-height:1.45;resize:vertical}
-.feedbackForm textarea::placeholder{color:var(--muted);opacity:.75}
-.feedbackForm textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.feedbackForm textarea,.feedbackForm input{box-sizing:border-box;width:100%;max-width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--foreground);font:inherit;font-size:16px;line-height:1.45}
+.feedbackForm textarea{resize:vertical}
+.feedbackForm textarea::placeholder,.feedbackForm input::placeholder{color:var(--muted);opacity:.75}
+.feedbackForm textarea:focus-visible,.feedbackForm input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .feedbackActions{display:flex;align-items:center;gap:8px}
 .feedbackSubmit{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--foreground);color:var(--background);font:inherit;font-weight:650;cursor:pointer}
 .feedbackSubmit:hover{opacity:.92}
