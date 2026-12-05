@@ -19,6 +19,7 @@ import {
   hasStakeSnow,
   isSameCapture,
   matchingSnowBand,
+  openTrailPercent,
   reportedSnowByDate,
   reportedSnowForDay,
   reportOf,
@@ -901,7 +902,13 @@ function ResortCard({
   );
   const report = reportOf(resort);
   const status = resort.operatingStatus.value;
-  const statusLabel = { open: "Open", closed: "Closed", unknown: "" }[status];
+  const trails = resort.operatingStatus.trails;
+  const openPct = status === "open" ? openTrailPercent(trails) : null;
+  const statusLabel = {
+    open: openPct !== null ? `${openPct}% Open` : "Open",
+    closed: "Closed",
+    unknown: "",
+  }[status];
   const lifts = resort.operatingStatus.lifts;
   const liftBadge =
     status === "open" && lifts && lifts.open > 0
@@ -983,6 +990,9 @@ function ResortCard({
             aria-label={`${statusLabel || "Operating status unknown"} · Open ${resort.name} terrain and lift status`}
             title={[
               statusLabel || "Operating status unknown",
+              status === "open" && trails && trails.open > 0
+                ? `${trails.open}/${trails.total} trails`
+                : null,
               status !== "unknown" &&
                 resort.operatingStatus.reportedAt &&
                 stamp(resort.operatingStatus.reportedAt),

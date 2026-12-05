@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "node:http";
-import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, reportedSnowByDate, reportOf, reportStake, skiDayHeading, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
+import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, openTrailPercent, reportedSnowByDate, reportOf, reportStake, skiDayHeading, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
 import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, roadsSchema, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 import { briefSchema } from "../src/lib/closed-snow-brief.ts";
@@ -657,4 +657,14 @@ test("skiDayHeading labels post-closing rolled dates with For", () => {
   assert.equal(skiDayHeading("2026-12-03", thursdayEvening), "Thu, Dec 3");
   assert.equal(skiDayHeading("2026-12-04", thursdayEvening), "For Fri, Dec 4");
   assert.equal(skiDayHeading(null, thursdayEvening), null);
+});
+
+test("openTrailPercent computes rounded open terrain percent and handles edge cases", () => {
+  assert.equal(openTrailPercent({ open: 51, total: 80 }), 64);
+  assert.equal(openTrailPercent({ open: 13, total: 151 }), 9);
+  assert.equal(openTrailPercent({ open: 1, total: 277 }), 1);
+  assert.equal(openTrailPercent({ open: 100, total: 100 }), 100);
+  assert.equal(openTrailPercent({ open: 0, total: 80 }), null);
+  assert.equal(openTrailPercent({ open: 5, total: 0 }), null);
+  assert.equal(openTrailPercent(null), null);
 });

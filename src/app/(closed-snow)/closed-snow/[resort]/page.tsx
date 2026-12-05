@@ -8,6 +8,7 @@ import {
   isSameCapture,
   loadConditions,
   loadFeed,
+  openTrailPercent,
   reportOf,
 } from "@/lib/closed-snow";
 import { loadRoads } from "@/lib/closed-snow-roads";
@@ -180,9 +181,12 @@ export default async function ResortSnowStakePage({ params }: PageProps) {
   const lifts = condition?.operatingStatus.lifts;
   const trails = condition?.operatingStatus.trails;
   const statusValue = condition?.operatingStatus.value ?? "unknown";
+  const openPct = statusValue === "open" ? openTrailPercent(trails) : null;
   const statusLabel =
     statusValue === "open"
-      ? "Open"
+      ? openPct !== null
+        ? `${openPct}% Open`
+        : "Open"
       : statusValue === "closed"
         ? "Closed"
         : "Status pending";
