@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CreditCard } from "lucide-react";
+import { SEO_RESORTS } from "@/lib/closed-snow-seo";
 import styles from "./snow.module.css";
 import { isAppleMobile, isStandalone } from "./pwa-platform";
 
@@ -177,6 +178,17 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
           Open your browser menu and look for Install app or Add to Home Screen.
         </p>
       )}
+      <nav className={styles.resortDirectory} aria-label="Colorado snow stake pages">
+        {SEO_RESORTS.map((resort) => (
+          <Link
+            key={resort.id}
+            href={`/closed-snow/${resort.id}`}
+            className={styles.resortDirectoryLink}
+          >
+            {resort.name}
+          </Link>
+        ))}
+      </nav>
     </aside>
   );
 }
