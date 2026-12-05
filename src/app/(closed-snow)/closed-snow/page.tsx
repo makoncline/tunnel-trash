@@ -5,13 +5,21 @@ import { loadBrief } from "@/lib/closed-snow-brief";
 import { loadForecast, type ForecastFeed } from "@/lib/closed-snow-forecast";
 import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
 import { loadResortsMeta } from "@/lib/closed-snow-resorts";
+import {
+  CLOSED_SNOW_INDEX_DESCRIPTION,
+  CLOSED_SNOW_INDEX_TITLE,
+  closedSnowIndexJsonLd,
+} from "@/lib/closed-snow-seo";
 import { currentBuildId } from "@/lib/closed-snow-version";
 import { SnowCameras } from "./snow-cameras";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.tunnel-trash.com"),
-  title: "Closed Snow · Tunnel Trash",
-  description: "Where to ski today: snow stakes, reported snow and base depth.",
+  title: CLOSED_SNOW_INDEX_TITLE,
+  description: CLOSED_SNOW_INDEX_DESCRIPTION,
+  alternates: {
+    canonical: "/closed-snow",
+  },
   manifest: "/closed-snow.webmanifest?v=3",
   appleWebApp: {
     capable: true,
@@ -47,8 +55,8 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "Closed Snow · Tunnel Trash",
-    description: "Where to ski today: snow stakes, reported snow and base depth.",
+    title: CLOSED_SNOW_INDEX_TITLE,
+    description: CLOSED_SNOW_INDEX_DESCRIPTION,
     url: "/closed-snow",
     siteName: "Tunnel Trash",
     type: "website",
@@ -57,14 +65,14 @@ export const metadata: Metadata = {
         url: "/closed-snow-og.png?v=2",
         width: 1200,
         height: 630,
-        alt: "Closed Snow — Check the stake before you drive",
+        alt: "Closed Snow — Colorado snow stake cameras and morning snow reports",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Closed Snow · Tunnel Trash",
-    description: "Where to ski today: snow stakes, reported snow and base depth.",
+    title: CLOSED_SNOW_INDEX_TITLE,
+    description: CLOSED_SNOW_INDEX_DESCRIPTION,
     images: ["/closed-snow-og.png?v=2"],
   },
 };
@@ -118,18 +126,27 @@ export default async function ClosedSnowPage() {
     issue: null,
   };
   const shirtPrice = env.NEXT_PUBLIC_EISENHOWER_PRICE;
+  const indexJsonLd = closedSnowIndexJsonLd();
   return (
-    <SnowCameras
-      current={emptyCurrent}
-      morning={morning}
-      conditions={conditions}
-      asOf={morning.checkedAt}
-      brief={brief}
-      roads={compactRoadsForSsr(roads)}
-      forecast={compactForecastForSsr(forecast)}
-      resortsMeta={resortsMeta}
-      shirtPrice={shirtPrice}
-      buildId={currentBuildId()}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(indexJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <SnowCameras
+        current={emptyCurrent}
+        morning={morning}
+        conditions={conditions}
+        asOf={morning.checkedAt}
+        brief={brief}
+        roads={compactRoadsForSsr(roads)}
+        forecast={compactForecastForSsr(forecast)}
+        resortsMeta={resortsMeta}
+        shirtPrice={shirtPrice}
+        buildId={currentBuildId()}
+      />
+    </>
   );
 }

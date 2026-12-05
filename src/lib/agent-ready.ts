@@ -1,3 +1,5 @@
+import { SEO_RESORTS } from "./closed-snow-seo.ts";
+
 export const SITE_ORIGIN = "https://www.tunnel-trash.com";
 export const CLOSED_SNOW_API_ORIGIN = "https://closed-snow.makon.dev";
 export const CONTENT_SIGNAL = "ai-train=no, search=yes, ai-input=yes";
@@ -152,6 +154,13 @@ export function robotsTxt(): string {
 }
 
 export function sitemapXml(): string {
+  const resortUrls = SEO_RESORTS.map(
+    (resort) => `  <url>
+    <loc>${SITE_ORIGIN}/closed-snow/${resort.id}</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>`,
+  ).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -164,6 +173,7 @@ export function sitemapXml(): string {
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
+${resortUrls}
 </urlset>
 `;
 }
