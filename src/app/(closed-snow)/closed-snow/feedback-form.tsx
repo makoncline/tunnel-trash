@@ -32,6 +32,7 @@ export function FeedbackForm({
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackKind>("other");
   const [message, setMessage] = useState("");
+  const [contact, setContact] = useState("");
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -43,6 +44,7 @@ export function FeedbackForm({
     setPending(true);
     setStatus(null);
     const trimmed = message.trim();
+    const trimmedContact = contact.trim();
     const viewport =
       typeof window !== "undefined"
         ? `${window.innerWidth}x${window.innerHeight}`
@@ -62,10 +64,15 @@ export function FeedbackForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(12_000),
-        body: JSON.stringify({ kind, message: payloadMessage }),
+        body: JSON.stringify({
+          kind,
+          message: payloadMessage,
+          ...(trimmedContact ? { contact: trimmedContact } : {}),
+        }),
       });
       if (response.status === 201) {
         setMessage("");
+        setContact("");
         setStatus({ text: "Thanks. Your note is saved.", tone: "ok" });
         return;
       }
@@ -162,6 +169,18 @@ export function FeedbackForm({
                   rows={3}
                   autoFocus
                   required
+                />
+                <label htmlFor="snow-feedback-contact" className={styles.srOnly}>
+                  Email or X handle (optional)
+                </label>
+                <input
+                  type="text"
+                  name="contact"
+                  id="snow-feedback-contact"
+                  value={contact}
+                  onChange={(event) => setContact(event.target.value)}
+                  placeholder="Email or @handle (optional — if you want a reply)"
+                  maxLength={120}
                 />
                 <div className={styles.feedbackActions}>
                   <button
