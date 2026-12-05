@@ -1329,7 +1329,7 @@ export function ResortCards({
   });
   const visibleResorts = sortedResorts.filter((resort) => {
     const resortPass = resortsMeta?.[resort.resortId]?.pass ?? RESORT_PASSES[resort.resortId];
-    if (filters.pass !== "all" && resortPass !== filters.pass) {
+    if (filters.passes.length > 0 && (!resortPass || !filters.passes.includes(resortPass))) {
       return false;
     }
     if (filters.openOnly && resort.operatingStatus.value !== "open") {

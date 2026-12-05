@@ -1,13 +1,15 @@
 const cameraModes = ["morning", "now"] as const;
-const passFilters = ["all", "epic", "ikon", "independent"] as const;
+export const passOptions = ["epic", "ikon", "independent"] as const;
+const legacyPassFilters = ["all", ...passOptions] as const;
 const sortOptions = ["fresh", "week", "base", "drive"] as const;
 const gaugeModes = ["back", "diagonal", "off"] as const;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const resortIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export type CameraMode = (typeof cameraModes)[number];
+export type PassOption = (typeof passOptions)[number];
 export type ResortFilters = {
-  pass: (typeof passFilters)[number];
+  passes: PassOption[];
   openOnly: boolean;
   newSnowOnly: boolean;
   sortBy: (typeof sortOptions)[number];
@@ -22,7 +24,7 @@ export type Preferences = {
 
 export const defaultPreferences: Preferences = {
   filters: {
-    pass: "all",
+    passes: [],
     openOnly: false,
     newSnowOnly: false,
     sortBy: "fresh",
@@ -33,6 +35,58 @@ export const defaultPreferences: Preferences = {
 
 function option<T extends string>(choices: readonly T[], value: unknown) {
   return choices.find((choice) => choice === value);
+}
+
+export function normalizePasses(passes: readonly PassOption[]): PassOption[] {
+  const selected = new Set(passes);
+  if (selected.size === 0 || selected.size === passOptions.length) return [];
+  return passOptions.filter((pass) => selected.has(pass));
+}
+
+export function togglePassFilter(
+  current: readonly PassOption[],
+  pass: PassOption,
+): PassOption[] {
+  if (current.length === 0) return [pass];
+  if (current.includes(pass)) {
+    return normalizePasses(current.filter((item) => item !== pass));
+  }
+  return normalizePasses([...current, pass]);
+}
+
+function parseSavedPasses(
+  filters: Record<string, unknown>,
+): PassOption[] | undefined {
+  const hasPass = "pass" in filters;
+  const hasPasses = "passes" in filters;
+  if (hasPass === hasPasses) return undefined;
+  if (hasPass) {
+    const legacy = option(legacyPassFilters, filters.pass);
+    if (!legacy) return undefined;
+    return legacy === "all" ? [] : [legacy];
+  }
+  if (!Array.isArray(filters.passes)) return undefined;
+  const parsed: PassOption[] = [];
+  for (const item of filters.passes) {
+    const valid = option(passOptions, item);
+    if (!valid) return undefined;
+    parsed.push(valid);
+  }
+  return normalizePasses(parsed);
+}
+
+function parsePassParam(value: string | null): PassOption[] | undefined {
+  if (value === null) return undefined;
+  if (value === "all") return [];
+  const parts = value.split(",");
+  if (parts.length === 0) return undefined;
+  const parsed: PassOption[] = [];
+  for (const part of parts) {
+    const valid = option(passOptions, part);
+    if (!valid) return undefined;
+    parsed.push(valid);
+  }
+  return normalizePasses(parsed);
 }
 
 function hasOnlyKeys(
@@ -67,15 +121,17 @@ export function parsePreferences(raw: string | null): Preferences {
       return defaultPreferences;
     }
     const { filters, pinned = [], modeDate } = saved;
-    if (!hasOnlyKeys(filters, ["pass", "openOnly", "newSnowOnly", "sortBy"])) {
+    if (
+      !hasOnlyKeys(filters, ["pass", "passes", "openOnly", "newSnowOnly", "sortBy"])
+    ) {
       return defaultPreferences;
     }
     const { openOnly, newSnowOnly } = filters;
-    const pass = option(passFilters, filters.pass);
+    const passes = parseSavedPasses(filters);
     const sortBy = option(sortOptions, filters.sortBy);
     const gauges = option(gaugeModes, saved.gauges);
     if (
-      !pass ||
+      !passes ||
       !sortBy ||
       !gauges ||
       !validPins(pinned) ||
@@ -85,7 +141,7 @@ export function parsePreferences(raw: string | null): Preferences {
       return defaultPreferences;
     }
     return {
-      filters: { pass, openOnly, newSnowOnly, sortBy },
+      filters: { passes, openOnly, newSnowOnly, sortBy },
       gauges,
       pinned,
       ...("mode" in saved ? { mode: option(cameraModes, saved.mode) } : {}),
@@ -124,7 +180,7 @@ export function initialPreferences(
   return {
     mode: option(cameraModes, params.get("mode")) ?? savedMode ?? "morning",
     filters: {
-      pass: option(passFilters, params.get("pass")) ?? saved.filters.pass,
+      passes: parsePassParam(params.get("pass")) ?? saved.filters.passes,
       sortBy: option(sortOptions, params.get("sort")) ?? saved.filters.sortBy,
       openOnly: params.get("open") === "1" || saved.filters.openOnly,
       newSnowOnly: params.get("new") === "1" || params.get("snow") === "1" || saved.filters.newSnowOnly,
