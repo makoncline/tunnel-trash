@@ -9,6 +9,7 @@ export const RESORT_OUTLOOK_REGION: Record<string, string> = {
   "beaver-creek": "vail",
   steamboat: "steamboat",
   eldora: "eldora",
+  monarch: "monarch",
 };
 
 export function normalizePinnedResorts(pinned: readonly string[]): string[] {

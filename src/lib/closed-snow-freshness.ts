@@ -12,7 +12,7 @@ export function currentBrief(brief: Brief | null, at: number): boolean {
   return (
     brief.edition === "evening" &&
     brief.date === offsetDate(today, -1) &&
-    at - generated <= 14 * 3_600_000
+    at - generated <= 15 * 3_600_000
   );
 }
 
