@@ -110,6 +110,16 @@ test("valid URL controls take precedence without changing saved preferences", ()
     filters: { ...legacy.filters, pass: "all" },
     resortId: "beaver-creek",
   });
+  assert.equal(
+    initialPreferences(defaultPreferences, new URL(`${page}?pass=independent`), beforeMidnight)
+      .filters.pass,
+    "independent",
+  );
+  assert.equal(
+    parsePreferences(JSON.stringify({ ...legacy, filters: { ...legacy.filters, pass: "independent" } }))
+      .filters.pass,
+    "independent",
+  );
 });
 
 test("invalid URL controls fall back to saved preferences and a valid hash", () => {

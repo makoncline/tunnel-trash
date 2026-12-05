@@ -1,5 +1,5 @@
 const cameraModes = ["morning", "now"] as const;
-const passFilters = ["all", "epic", "ikon"] as const;
+const passFilters = ["all", "epic", "ikon", "independent"] as const;
 const sortOptions = ["fresh", "week", "base", "drive"] as const;
 const gaugeModes = ["back", "diagonal", "off"] as const;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
