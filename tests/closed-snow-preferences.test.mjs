@@ -4,6 +4,7 @@ import {
   defaultPreferences,
   initialPreferences,
   parsePreferences,
+  togglePassFilter,
 } from "../src/lib/closed-snow-preferences.ts";
 import {
   buildDocumentRefreshUrl,
@@ -16,13 +17,22 @@ const beforeMidnight = denverDateString(Date.parse("2026-11-29T06:59:59Z"));
 const atMidnight = denverDateString(Date.parse("2026-11-29T07:00:00Z"));
 const legacy = {
   filters: {
-    pass: "epic",
+    passes: ["epic"],
     openOnly: false,
     newSnowOnly: false,
     sortBy: "base",
   },
   gauges: "off",
   pinned: ["vail"],
+};
+const legacySinglePass = {
+  ...legacy,
+  filters: {
+    pass: "epic",
+    openOnly: false,
+    newSnowOnly: false,
+    sortBy: "base",
+  },
 };
 const sameDay = { ...legacy, mode: "now", modeDate: "2026-11-28" };
 
@@ -41,6 +51,16 @@ test("saved camera mode expires at Denver midnight", () => {
 test("older and malformed mode preferences keep existing filters and gauges", () => {
   const saved = parsePreferences(JSON.stringify(legacy));
   assert.deepEqual(saved, legacy);
+  assert.deepEqual(parsePreferences(JSON.stringify(legacySinglePass)), legacy);
+  assert.deepEqual(
+    parsePreferences(
+      JSON.stringify({
+        ...legacy,
+        filters: { ...legacySinglePass.filters, pass: "all" },
+      }),
+    ).filters.passes,
+    [],
+  );
   assert.deepEqual(initialPreferences(saved, new URL(page), beforeMidnight), {
     mode: "morning",
     filters: legacy.filters,
@@ -73,6 +93,8 @@ test("saved preferences reject extra fields and invalid pin lists", () => {
   for (const invalid of [
     { ...legacy, extra: true },
     { ...legacy, filters: { ...legacy.filters, extra: true } },
+    { ...legacy, filters: { ...legacy.filters, pass: "epic" } },
+    { ...legacy, filters: { ...legacy.filters, passes: ["other"] } },
     { ...legacy, filters: { ...legacy.filters, openOnly: "false" } },
     { ...legacy, pinned: null },
     { ...legacy, pinned: [""] },
@@ -83,6 +105,19 @@ test("saved preferences reject extra fields and invalid pin lists", () => {
   }
 });
 
+test("pass toggles support multi-select combinations and collapse to All", () => {
+  assert.deepEqual(togglePassFilter([], "ikon"), ["ikon"]);
+  assert.deepEqual(togglePassFilter(["ikon"], "independent"), [
+    "ikon",
+    "independent",
+  ]);
+  assert.deepEqual(togglePassFilter(["ikon", "independent"], "epic"), []);
+  assert.deepEqual(togglePassFilter(["ikon", "independent"], "ikon"), [
+    "independent",
+  ]);
+  assert.deepEqual(togglePassFilter(["independent"], "independent"), []);
+});
+
 test("valid URL controls take precedence without changing saved preferences", () => {
   const saved = parsePreferences(JSON.stringify(sameDay));
   const url = new URL(
@@ -91,7 +126,7 @@ test("valid URL controls take precedence without changing saved preferences", ()
   assert.deepEqual(initialPreferences(saved, url, beforeMidnight), {
     mode: "morning",
     filters: {
-      pass: "ikon",
+      passes: ["ikon"],
       openOnly: true,
       newSnowOnly: true,
       sortBy: "drive",
@@ -107,18 +142,35 @@ test("valid URL controls take precedence without changing saved preferences", ()
   const nextDayUrl = new URL(`${page}?mode=now&pass=all#beaver%2Dcreek`);
   assert.deepEqual(initialPreferences(saved, nextDayUrl, atMidnight), {
     mode: "now",
-    filters: { ...legacy.filters, pass: "all" },
+    filters: { ...legacy.filters, passes: [] },
     resortId: "beaver-creek",
   });
-  assert.equal(
+  assert.deepEqual(
     initialPreferences(defaultPreferences, new URL(`${page}?pass=independent`), beforeMidnight)
-      .filters.pass,
-    "independent",
+      .filters.passes,
+    ["independent"],
   );
-  assert.equal(
-    parsePreferences(JSON.stringify({ ...legacy, filters: { ...legacy.filters, pass: "independent" } }))
-      .filters.pass,
-    "independent",
+  assert.deepEqual(
+    initialPreferences(
+      defaultPreferences,
+      new URL(`${page}?pass=independent,ikon`),
+      beforeMidnight,
+    ).filters.passes,
+    ["ikon", "independent"],
+  );
+  assert.deepEqual(
+    initialPreferences(
+      defaultPreferences,
+      new URL(`${page}?pass=epic,ikon,independent`),
+      beforeMidnight,
+    ).filters.passes,
+    [],
+  );
+  assert.deepEqual(
+    parsePreferences(
+      JSON.stringify({ ...legacy, filters: { ...legacy.filters, passes: ["independent", "epic"] } }),
+    ).filters.passes,
+    ["epic", "independent"],
   );
 });
 

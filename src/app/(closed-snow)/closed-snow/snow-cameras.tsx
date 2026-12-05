@@ -28,7 +28,9 @@ import {
   defaultPreferences,
   initialPreferences,
   parsePreferences,
+  togglePassFilter,
   type CameraMode,
+  type PassOption,
   type Preferences,
   type ResortFilters,
 } from "@/lib/closed-snow-preferences";
@@ -179,7 +181,7 @@ export function SnowCameras({
     (reportsAvailable ? (resorts.entries[0]?.skiDay.date ?? null) : null);
   const headingDate = skiDayHeading(headingRawDate, checkedAt);
   const filterTags = [
-    filters.pass !== "all" ? filters.pass : null,
+    filters.passes.length > 0 ? filters.passes.join("+") : null,
     filters.openOnly ? "open" : null,
     filters.newSnowOnly ? "new-snow" : null,
     filters.sortBy !== "fresh" ? `sort:${filters.sortBy}` : null,
@@ -595,9 +597,16 @@ export function SnowCameras({
     savePreferences({ filters: { ...savedPreferences.current.filters, ...update } });
   }
 
-  function setPass(pass: ResortFilters["pass"]) {
-    recordAction("filter_change", `pass:${pass}`);
-    updateFilters({ pass });
+  function selectAllPasses() {
+    recordAction("filter_change", "pass:all");
+    updateFilters({ passes: [] });
+  }
+
+  function togglePass(pass: PassOption) {
+    const next = togglePassFilter(filters.passes, pass);
+    const active = next.length === 0 || next.includes(pass);
+    recordAction("filter_change", `pass:${pass}:${active ? "on" : "off"}`);
+    updateFilters({ passes: next });
   }
 
   function resetFilters() {
@@ -755,9 +764,17 @@ export function SnowCameras({
       {reportsAvailable && (
         <div className={styles.filterBar} role="region" aria-label="Filter resorts">
           <div className={styles.filterGroup} role="group" aria-label="Pass">
+            <button
+              type="button"
+              className={styles.filterOption}
+              aria-pressed={filters.passes.length === 0}
+              onClick={selectAllPasses}
+            >
+              All
+            </button>
+            <span className={styles.filterDivider} aria-hidden="true" />
             {(
               [
-                ["all", "All"],
                 ["epic", "Epic"],
                 ["ikon", "Ikon"],
                 ["independent", "Indie"],
@@ -767,8 +784,8 @@ export function SnowCameras({
                 key={value}
                 type="button"
                 className={styles.filterOption}
-                aria-pressed={filters.pass === value}
-                onClick={() => setPass(value)}
+                aria-pressed={filters.passes.includes(value)}
+                onClick={() => togglePass(value)}
               >
                 {label}
               </button>
