@@ -15,6 +15,7 @@ const RESORT_GRIDS: Record<string, string> = {
   "winter-park": "BOU/36,69",
   eldora: "BOU/42,72",
   steamboat: "GJT/163,159",
+  monarch: "PUB/36,81",
 };
 
 export type SkiDayResort = {

@@ -20,6 +20,7 @@ const RESORT_DESTINATIONS: Record<string, string> = {
   "winter-park": "Winter Park Resort, Winter Park, CO",
   eldora: "Eldora Mountain Resort, Nederland, CO",
   steamboat: "Steamboat Ski Resort, Steamboat Springs, CO",
+  monarch: "Monarch Mountain, Salida, CO",
 };
 
 export function appleMapsUrl(resortId: string, name: string, mapsQuery?: string): string {

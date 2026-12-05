@@ -22,7 +22,7 @@ export const CLOSED_SNOW_MCP_TOOLS = [
     name: "get_ski_day",
     title: "Plan today’s Colorado ski day",
     description:
-      "One-shot Colorado ski summary combining resort snow reports, live 4-region 7-day snow outlook, per-resort 7-day forecasts, Denver drive times, CDOT road alerts, and stake cameras.",
+      "One-shot Colorado ski summary combining resort snow reports, live 5-region 7-day snow outlook, per-resort 7-day forecasts, Denver drive times, CDOT road alerts, and stake cameras.",
     inputSchema: {
       type: "object",
       properties: {
@@ -54,7 +54,7 @@ export const CLOSED_SNOW_MCP_TOOLS = [
   },
   {
     name: "get_roads",
-    title: "Get Denver drive times and I-70/US-40 road alerts",
+    title: "Get Denver drive times and I-70/US-40/US-285 road alerts",
     description:
       "Get live Denver-to-resort drive times, delays, traffic trends, road surfaces, traction/chain laws, and CDOT corridor alerts.",
     inputSchema: {
@@ -203,7 +203,7 @@ export function openApiDocument() {
       title: "Tunnel Trash · Closed Snow Public API",
       version: "1.1.0",
       description:
-        "Machine-readable Colorado ski conditions, 5-model 7-day snow forecasts, live snow-stake cameras, Denver drive times, and CDOT I-70/US-40 road alerts powering Tunnel Trash Closed Snow.",
+        "Machine-readable Colorado ski conditions, 5-model 7-day snow forecasts, live snow-stake cameras, Denver drive times, and CDOT I-70/US-40/US-285 road alerts powering Tunnel Trash Closed Snow.",
     },
     servers: [{ url: CLOSED_SNOW_API_ORIGIN }],
     paths: {
@@ -291,7 +291,7 @@ export function mcpServerCard() {
       version: "1.1.0",
     },
     description:
-      "Live Colorado ski conditions, 5-model 7-day snow forecasts, snow-stake cameras and timelapses, Denver drive times, and CDOT I-70/US-40 road alerts.",
+      "Live Colorado ski conditions, 5-model 7-day snow forecasts, snow-stake cameras and timelapses, Denver drive times, and CDOT I-70/US-40/US-285 road alerts.",
     documentationUrl: `${SITE_ORIGIN}${AGENT_PATHS.agentGuide}`,
     transport: {
       type: "streamable-http",
@@ -314,11 +314,11 @@ export const SKILL_ARTIFACTS = [
     slug: "closed-snow",
     name: "closed-snow",
     description:
-      "Use when an agent needs live Colorado ski conditions, 7-day snow forecasts, snow-stake cameras, Denver drive times, or I-70/US-40 road alerts from Closed Snow on Tunnel Trash.",
+      "Use when an agent needs live Colorado ski conditions, 7-day snow forecasts, snow-stake cameras, Denver drive times, or I-70/US-40/US-285 road alerts from Closed Snow on Tunnel Trash.",
     text: [
       "---",
       "name: closed-snow",
-      "description: Use when an agent needs live Colorado ski conditions, 7-day snow forecasts, snow-stake cameras, Denver drive times, or I-70/US-40 road alerts from Closed Snow on Tunnel Trash.",
+      "description: Use when an agent needs live Colorado ski conditions, 7-day snow forecasts, snow-stake cameras, Denver drive times, or I-70/US-40/US-285 road alerts from Closed Snow on Tunnel Trash.",
       "---",
       "",
       "# Closed Snow",
@@ -327,7 +327,7 @@ export const SKILL_ARTIFACTS = [
       "",
       "## Recommended flow",
       "",
-      "1. Call `get_ski_day` (or `GET /v1/ski-day.json`) for a single-call ski decision across all 10 tracked Colorado resorts.",
+      "1. Call `get_ski_day` (or `GET /v1/ski-day.json`) for a single-call ski decision across all 11 tracked Colorado resorts.",
       "2. Filter by `pass` (`epic`, `ikon`, `independent`), `openOnly: true`, `maxDriveMinutes`, or `resortId`.",
       "3. Use `get_stake_cameras` for morning and live snow-stake photos and MP4 timelapses.",
       "4. Use `get_roads` for live TomTom drive samples and CDOT corridor alerts.",
@@ -586,7 +586,7 @@ export async function renderPageMarkdown(pathname: string): Promise<string> {
       "",
       "# Closed Snow",
       "",
-      "Live Colorado snow-stake cameras, resort snow reports, 5-model 7-day snow forecasts, Denver drive times, and CDOT I-70/US-40 road alerts.",
+      "Live Colorado snow-stake cameras, resort snow reports, 5-model 7-day snow forecasts, Denver drive times, and CDOT I-70/US-40/US-285 road alerts.",
       "",
       `- Web page: ${SITE_ORIGIN}/closed-snow`,
       `- MCP server: \`${CLOSED_SNOW_API_ORIGIN}/mcp\``,

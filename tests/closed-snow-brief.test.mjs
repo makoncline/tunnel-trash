@@ -5,7 +5,7 @@ import { loadBrief } from "../src/lib/closed-snow-brief.ts";
 const brief = {
   schemaVersion: 1,
   date: "2026-12-02",
-  generatedAt: "2026-12-03T01:00:00Z",
+  generatedAt: "2026-12-03T00:00:00Z",
   paragraphs: ["Watch for snow overnight."],
   picks: [],
 };
@@ -35,7 +35,7 @@ test("at 05:30 Mountain time, only yesterday's evening edition is still current"
   assert.equal(await load({ ...evening, generatedAt: "2026-12-03T12:31:00Z" }), null);
 });
 
-test("yesterday's evening edition expires after 14 hours", async (t) => {
+test("yesterday's evening edition expires after 15 hours", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-03T15:00:00Z") });
   const evening = { ...brief, edition: "evening" };
   assert.deepEqual(await load(evening), evening);
