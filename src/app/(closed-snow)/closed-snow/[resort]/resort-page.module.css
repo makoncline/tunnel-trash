@@ -6,6 +6,17 @@
   color-scheme: dark;
 }
 
+:global(html):has(.page) body {
+  margin: 0;
+}
+
+:global(html):has(.page),
+:global(html):has(.page) *,
+:global(html):has(.page) *::before,
+:global(html):has(.page) *::after {
+  box-sizing: border-box;
+}
+
 .page {
   --bg: #111516;
   --surface: #181e20;
@@ -16,9 +27,19 @@
   --fresh: #8de6b6;
   --warning: #ffd5a0;
   max-width: 880px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 16px 48px;
+  padding: max(20px, calc(env(safe-area-inset-top) + 16px))
+    max(16px, env(safe-area-inset-right))
+    calc(48px + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   color: var(--fg);
+}
+
+@media (display-mode: standalone) {
+  .page {
+    padding-top: max(76px, calc(env(safe-area-inset-top) + 28px));
+  }
 }
 
 .topBar {
