@@ -1170,6 +1170,7 @@ export function ResortCards({
   onTogglePin,
   open,
   recordAction,
+  single = false,
 }: {
   conditions: Conditions;
   morning: Feed;
@@ -1188,6 +1189,7 @@ export function ResortCards({
   onTogglePin?: (resortId: string) => void;
   open: (target: OpenCameraTarget, button: HTMLButtonElement) => void;
   recordAction: RecordAnalyticsAction;
+  single?: boolean;
 }) {
   const [dialog, setDialog] = useState<{
     resortId: string;
@@ -1406,7 +1408,10 @@ export function ResortCards({
           </button>
         </div>
       ) : (
-        <div className={styles.cards} data-scale={scale}>
+        <div
+          className={single ? `${styles.cards} ${styles.cardsSingle}` : styles.cards}
+          data-scale={scale}
+        >
           {(() => {
             let shownHoldHint = false;
             return visibleResorts.map((resort, index) => {
