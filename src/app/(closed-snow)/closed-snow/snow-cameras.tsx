@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import {
@@ -36,6 +37,7 @@ import {
 } from "@/lib/closed-snow-preferences";
 import type { RoadsFeed } from "@/lib/closed-snow-roads";
 import type { ResortMetaMap } from "@/lib/closed-snow-resorts";
+import { SEO_RESORTS } from "@/lib/closed-snow-seo";
 import {
   buildDocumentRefreshUrl,
   cleanRefreshParams,
@@ -99,6 +101,14 @@ function findCamera(feed: Feed, resortId: string) {
   );
 }
 
+export type FocusResort = {
+  id: string;
+  fullName: string;
+  region: string;
+  corridor: string;
+  passLabel: string;
+};
+
 export function SnowCameras({
   current,
   morning,
@@ -110,6 +120,7 @@ export function SnowCameras({
   resortsMeta,
   shirtPrice,
   buildId,
+  focusResort,
 }: {
   current: Feed;
   morning: Feed;
@@ -121,6 +132,7 @@ export function SnowCameras({
   resortsMeta?: ResortMetaMap;
   shirtPrice: string;
   buildId: string;
+  focusResort?: FocusResort;
 }) {
   const [weather, setWeather] = useState<SkiDay | null>(null);
   const [latestBrief, setLatestBrief] = useState(brief);
@@ -674,6 +686,34 @@ export function SnowCameras({
     freshMetaLabel = `Stale · ${reportStamp}`;
   }
 
+  const displayedConditions = focusResort
+    ? {
+        ...resorts,
+        entries: resorts.entries.filter((entry) => entry.resortId === focusResort.id),
+      }
+    : resorts;
+  const displayedMorning = focusResort
+    ? {
+        ...feeds.morning,
+        entries: feeds.morning.entries.filter(
+          (entry) =>
+            entry.cameraId === focusResort.id || entry.stakeId === focusResort.id,
+        ),
+      }
+    : feeds.morning;
+  const displayedCurrent = focusResort
+    ? {
+        ...feeds.current,
+        entries: feeds.current.entries.filter(
+          (entry) =>
+            entry.cameraId === focusResort.id || entry.stakeId === focusResort.id,
+        ),
+      }
+    : feeds.current;
+  const focusedCondition = focusResort
+    ? (displayedConditions.entries[0] ?? null)
+    : null;
+
   return (
     <main className={styles.page}>
       <div
@@ -707,61 +747,108 @@ export function SnowCameras({
           </div>
         )}
       </div>
-      <header className={styles.toolbar}>
-        <h1 onClick={handleTitleTap}>Closed Snow</h1>
-        <div className={styles.toolbarMeta}>
-          <div className={styles.toolbarText}>
-            {headingDate && <p className={styles.dayContext}>{headingDate}</p>}
-            {freshMetaLabel && (
-              <span
-                className={styles.freshMeta}
-                data-freshness={updatingFromCache ? "fresh" : freshness}
+      {focusResort ? (
+        <header className={styles.focusHeader}>
+          <div className={styles.focusTopRow}>
+            <Link href="/closed-snow" className={styles.focusBack}>
+              ← All 11 Colorado stakes
+            </Link>
+            <div className={styles.toolbarMeta}>
+              <div className={styles.toolbarText}>
+                {headingDate && <p className={styles.dayContext}>{headingDate}</p>}
+                {freshMetaLabel && (
+                  <span
+                    className={styles.freshMeta}
+                    data-freshness={updatingFromCache ? "fresh" : freshness}
+                  >
+                    {freshMetaLabel}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className={styles.refreshButton}
+                data-update={pendingUpdateBuild ? "true" : undefined}
+                aria-label={pendingUpdateBuild ? "Reload for app update" : "Refresh reports and cameras"}
+                title={pendingUpdateBuild ? "App update ready — tap to reload" : "Refresh reports and cameras"}
+                onClick={() => {
+                  if (pendingUpdateBuild) applyUpdate(pendingUpdateBuild);
+                  else void refreshManually();
+                }}
               >
-                {freshMetaLabel}
-              </span>
-            )}
+                <RefreshCw
+                  size={13}
+                  className={refreshing ? styles.spinning : undefined}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className={styles.refreshButton}
-            data-update={pendingUpdateBuild ? "true" : undefined}
-            aria-label={pendingUpdateBuild ? "Reload for app update" : "Refresh reports and cameras"}
-            title={pendingUpdateBuild ? "App update ready — tap to reload" : "Refresh reports and cameras"}
-            onClick={() => {
-              if (pendingUpdateBuild) applyUpdate(pendingUpdateBuild);
-              else void refreshManually();
-            }}
-          >
-            <RefreshCw
-              size={13}
-              className={refreshing ? styles.spinning : undefined}
-              aria-hidden="true"
+          <h1 className={styles.focusTitle}>
+            {focusResort.fullName} Snow Stake &amp; Morning Report
+          </h1>
+          <p className={styles.focusMeta}>
+            {focusResort.passLabel} · {focusResort.region} · {focusResort.corridor}
+          </p>
+        </header>
+      ) : (
+        <header className={styles.toolbar}>
+          <h1 onClick={handleTitleTap}>Closed Snow</h1>
+          <div className={styles.toolbarMeta}>
+            <div className={styles.toolbarText}>
+              {headingDate && <p className={styles.dayContext}>{headingDate}</p>}
+              {freshMetaLabel && (
+                <span
+                  className={styles.freshMeta}
+                  data-freshness={updatingFromCache ? "fresh" : freshness}
+                >
+                  {freshMetaLabel}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className={styles.refreshButton}
+              data-update={pendingUpdateBuild ? "true" : undefined}
+              aria-label={pendingUpdateBuild ? "Reload for app update" : "Refresh reports and cameras"}
+              title={pendingUpdateBuild ? "App update ready — tap to reload" : "Refresh reports and cameras"}
+              onClick={() => {
+                if (pendingUpdateBuild) applyUpdate(pendingUpdateBuild);
+                else void refreshManually();
+              }}
+            >
+              <RefreshCw
+                size={13}
+                className={refreshing ? styles.spinning : undefined}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </header>
+      )}
+      {!focusResort && showAlerts && <PushAlerts />}
+      {!focusResort &&
+        (() => {
+          const activeBrief = currentBrief(latestBrief, checkedAt) ? latestBrief : null;
+          const activeForecast = currentForecast(latestForecast, checkedAt)
+            ? latestForecast
+            : null;
+          const regionByResort = Object.keys(latestResortsMeta).length
+            ? Object.fromEntries(
+                Object.entries(latestResortsMeta).map(([id, meta]) => [id, meta.regionId]),
+              )
+            : undefined;
+          return (
+            <ClankBrief
+              brief={activeBrief}
+              forecast={activeForecast}
+              pinnedResorts={pinned}
+              regionByResort={regionByResort}
             />
-          </button>
-        </div>
-      </header>
-      {showAlerts && <PushAlerts />}
-      {(() => {
-        const activeBrief = currentBrief(latestBrief, checkedAt) ? latestBrief : null;
-        const activeForecast = currentForecast(latestForecast, checkedAt)
-          ? latestForecast
-          : null;
-        const regionByResort = Object.keys(latestResortsMeta).length
-          ? Object.fromEntries(
-              Object.entries(latestResortsMeta).map(([id, meta]) => [id, meta.regionId]),
-            )
-          : undefined;
-        return (
-          <ClankBrief
-            brief={activeBrief}
-            forecast={activeForecast}
-            pinnedResorts={pinned}
-            regionByResort={regionByResort}
-          />
-        );
-      })()}
-      <RoadBanner roads={latestRoads} />
-      {reportsAvailable && (
+          );
+        })()}
+      {!focusResort && <RoadBanner roads={latestRoads} />}
+      {!focusResort && reportsAvailable && (
         <div className={styles.filterBar} role="region" aria-label="Filter resorts">
           <div className={styles.filterGroup} role="group" aria-label="Pass">
             <button
@@ -844,16 +931,16 @@ export function SnowCameras({
       )}
       {reportsAvailable ? (
         <ResortCards
-          conditions={resorts}
-          morning={feeds.morning}
-          current={feeds.current}
+          conditions={displayedConditions}
+          morning={displayedMorning}
+          current={displayedCurrent}
           now={checkedAt}
           weather={activeWeather}
           roads={latestRoads}
           forecast={currentForecast(latestForecast, checkedAt) ? latestForecast : null}
           resortsMeta={latestResortsMeta}
           mode={mode}
-          filters={filters}
+          filters={focusResort ? defaultPreferences.filters : filters}
           onResetFilters={resetFilters}
           overrides={overrides}
           onCardMode={setCardMode}
@@ -861,13 +948,14 @@ export function SnowCameras({
           onTogglePin={togglePin}
           open={open}
           recordAction={recordAction}
+          single={!!focusResort}
         />
       ) : (
         <>
           <p className={styles.notice} role="status">{SNOW_REPORTS_OFFLINE}</p>
           <AvailableStakes
-            morning={feeds.morning}
-            current={feeds.current}
+            morning={displayedMorning}
+            current={displayedCurrent}
             now={checkedAt}
             weather={activeWeather}
             roads={latestRoads}
@@ -881,6 +969,46 @@ export function SnowCameras({
             recordAction={recordAction}
           />
         </>
+      )}
+      {focusResort && (
+        <section className={styles.focusSummary} aria-label={`${focusResort.fullName} observed summary`}>
+          {focusedCondition?.summary.text && (
+            <p className={styles.focusSummaryText}>{focusedCondition.summary.text}</p>
+          )}
+          <div className={styles.focusLinks}>
+            {focusedCondition?.reportUrl && (
+              <a
+                href={focusedCondition.reportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.focusExtLink}
+              >
+                Official {focusResort.fullName} snow report ↗
+              </a>
+            )}
+            {focusedCondition?.snowpack.data.sourceUrl && (
+              <a
+                href={focusedCondition.snowpack.data.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.focusExtLink}
+              >
+                NRCS SNOTEL · {focusedCondition.snowpack.data.station.name} ↗
+              </a>
+            )}
+          </div>
+          <nav className={styles.focusSiblings} aria-label="Other Colorado snow stakes">
+            {SEO_RESORTS.filter((item) => item.id !== focusResort.id).map((item) => (
+              <Link
+                key={item.id}
+                href={`/closed-snow/${item.id}`}
+                className={styles.resortDirectoryLink}
+              >
+                {item.name}
+              </Link>
+            ))}
+          </nav>
+        </section>
       )}
       <SupportFooter shirtPrice={shirtPrice} />
       {(() => {
@@ -896,7 +1024,7 @@ export function SnowCameras({
         return attribution ? <p className={styles.pageCredit}>{attribution}</p> : null;
       })()}
       <FeedbackForm context={{ mode, filters: filterSummary }} />
-      {hasDistinctNow && (
+      {!focusResort && hasDistinctNow && (
         <nav className={styles.dock} aria-label="All stake cameras">
           <div className={styles.dockGroup} role="group" aria-label="Camera time view">
             <button
