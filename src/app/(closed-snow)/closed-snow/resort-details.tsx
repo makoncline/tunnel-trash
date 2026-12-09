@@ -95,60 +95,105 @@ function statusLine(resort: ResortConditions, now: number) {
     .join(" · ");
 }
 
-function DriveSparkline({ drive }: { drive: DriveInfo }) {
+function sparkCeilingMinutes(deltaMaxSeconds: number): number {
+  const deltaMin = Math.max(0, Math.ceil(deltaMaxSeconds / 60));
+  const step = [15, 30, 45, 60, 90, 120].find((candidate) => candidate >= deltaMin);
+  return step ?? Math.ceil(deltaMin / 30) * 30;
+}
+
+function DriveSparkline({
+  drive,
+  originName,
+}: {
+  drive: DriveInfo;
+  originName: string;
+}) {
   const samples = drive.samples;
   if (samples.length < 2) return null;
   const width = 280;
-  const height = 56;
-  const padX = 4;
-  const padY = 6;
-  const values = [
-    ...samples.map((s) => s.travelSeconds),
-    drive.baselineSeconds,
-  ];
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values, minVal + 300);
+  const height = 74;
+  const padLeft = 36;
+  const padRight = 6;
+  const padTop = 9;
+  const padBottom = 10;
+  const baseline = drive.baselineSeconds;
+  const sampleValues = samples.map((s) => s.travelSeconds);
+  const maxSample = Math.max(...sampleValues);
+  const minSample = Math.min(...sampleValues);
+  const ceilMinutes = sparkCeilingMinutes(maxSample - baseline);
+  const floorMinutes = minSample < baseline - 120 ? Math.ceil((baseline - minSample) / 300) * 5 : 2;
+  const minVal = baseline - floorMinutes * 60;
+  const maxVal = baseline + ceilMinutes * 60;
   const times = samples.map((s) => Date.parse(s.at));
   const minT = Math.min(...times);
   const maxT = Math.max(...times, minT + 60_000);
   const xOf = (t: number) =>
-    padX + ((t - minT) / (maxT - minT)) * (width - padX * 2);
+    padLeft + ((t - minT) / (maxT - minT)) * (width - padLeft - padRight);
   const yOf = (v: number) =>
-    height - padY - ((v - minVal) / (maxVal - minVal)) * (height - padY * 2);
-  const points = samples
-    .map(
-      (sample) =>
-        `${xOf(Date.parse(sample.at)).toFixed(1)},${yOf(sample.travelSeconds).toFixed(1)}`,
-    )
-    .join(" ");
-  const baselineY = yOf(drive.baselineSeconds);
+    height - padBottom - ((v - minVal) / (maxVal - minVal)) * (height - padTop - padBottom);
+  const coords = samples.map((sample) => ({
+    x: xOf(Date.parse(sample.at)),
+    y: yOf(sample.travelSeconds),
+  }));
+  const points = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const baselineY = yOf(baseline);
+  const topY = yOf(maxVal);
+  const areaPoints = [
+    `${coords[0]!.x.toFixed(1)},${baselineY.toFixed(1)}`,
+    ...coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`),
+    `${coords.at(-1)!.x.toFixed(1)},${baselineY.toFixed(1)}`,
+  ].join(" ");
   const last = samples.at(-1)!;
+  const mid = samples.length >= 4 ? samples[Math.floor(samples.length / 2)] : null;
+  const peakMinutes = Math.max(0, Math.round((maxSample - baseline) / 60));
+  const ceilingLabel = ceilMinutes >= 60 && ceilMinutes % 60 === 0 ? `+${ceilMinutes / 60}h` : `+${ceilMinutes}m`;
   return (
     <div className={styles.sparkWrap}>
+      <div className={styles.sparkHeader}>
+        <span>Observed drive from {originName}</span>
+        <span className={styles.sparkLegend}>
+          <span className={styles.sparkSwatch} aria-hidden="true" />
+          Normal {formatDriveMinutes(baseline)}
+        </span>
+      </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className={styles.sparkSvg}
         role="img"
-        aria-label={`Drive time trend from ${clockTime(samples[0]!.at)} to ${clockTime(last.at)}`}
+        aria-label={`Observed drive time from ${originName} between ${clockTime(samples[0]!.at)} and ${clockTime(last.at)}, normal ${formatDriveMinutes(baseline)}, peak +${peakMinutes} minutes`}
       >
         <line
-          x1={padX}
-          x2={width - padX}
+          x1={padLeft}
+          x2={width - padRight}
+          y1={topY}
+          y2={topY}
+          className={styles.sparkGrid}
+        />
+        <text x={padLeft - 6} y={topY + 3} textAnchor="end" className={styles.sparkAxis}>
+          {ceilingLabel}
+        </text>
+        <line
+          x1={padLeft}
+          x2={width - padRight}
           y1={baselineY}
           y2={baselineY}
           className={styles.sparkBaseline}
         />
+        <text x={padLeft - 6} y={baselineY + 3} textAnchor="end" className={styles.sparkAxis}>
+          +0m
+        </text>
+        <polygon points={areaPoints} className={styles.sparkArea} />
         <polyline points={points} className={styles.sparkLine} />
         <circle
-          cx={xOf(Date.parse(last.at))}
-          cy={yOf(last.travelSeconds)}
+          cx={coords.at(-1)!.x}
+          cy={coords.at(-1)!.y}
           r={3}
           className={styles.sparkDot}
         />
       </svg>
       <div className={styles.sparkLabels}>
         <span>{clockTime(samples[0]!.at)}</span>
-        <span>Normal {formatDriveMinutes(drive.baselineSeconds)}</span>
+        {mid && <span>{clockTime(mid.at)}</span>}
         <span>{clockTime(last.at)}</span>
       </div>
     </div>
@@ -334,7 +379,7 @@ function MoreDetails({
               )}
             </div>
           )}
-          {drive && <DriveSparkline drive={drive} />}
+          {drive && <DriveSparkline drive={drive} originName={originName} />}
           {drive && drive.samples.length < 2 && (
             <Note>
               Normal {formatDriveMinutes(drive.baselineSeconds)} · Updated{" "}
