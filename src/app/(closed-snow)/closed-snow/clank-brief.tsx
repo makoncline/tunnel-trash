@@ -5,8 +5,6 @@ import { orderOutlookRegions } from "@/lib/closed-snow-pins";
 import styles from "./snow.module.css";
 
 const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" });
-const passes = { epic: "Epic", ikon: "Ikon" };
 const trendLabel = { up: "↑ Trending up", down: "↓ Trending down", steady: "→ Steady", new: "New" };
 
 export function ClankBrief({
@@ -34,24 +32,13 @@ export function ClankBrief({
       {brief && (
         <>
           <div className={styles.clankHeader}>
-            <h2 id="clank-heading">{brief.edition === "evening" ? "Evening brief" : "Morning brief"}</h2>
+            <h2 id="clank-heading" className={brief.headline ? styles.clankEyebrow : undefined}>
+              {brief.edition === "evening" ? "Evening brief" : "Morning brief"}
+            </h2>
             <time dateTime={brief.generatedAt}>{time.format(new Date(brief.generatedAt))} MT</time>
           </div>
+          {brief.headline && <p className={styles.clankHeadline}>{brief.headline}</p>}
           {brief.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          {brief.picks.length > 0 && (
-            <ul className={styles.clankPicks}>
-              {brief.picks.map((pick) => (
-                <li key={`${pick.date}-${pick.kind}-${pick.scope}`}>
-                  <strong>
-                    {pick.kind === "watch" || brief.edition === "evening"
-                      ? `${weekday.format(new Date(`${pick.date}T00:00Z`))} ${pick.kind}`
-                      : "Today’s pick"}
-                    {pick.pass ? ` · ${passes[pick.pass]}` : ""}: {pick.resortName}.
-                  </strong>{" "}{pick.reason}
-                </li>
-              ))}
-            </ul>
-          )}
         </>
       )}
       {outlook && (

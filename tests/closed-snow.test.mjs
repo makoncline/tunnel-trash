@@ -479,6 +479,8 @@ test("brief schema accepts briefs with or without model outlook and rejects inva
     picks: [],
   };
   assert.equal(briefSchema.safeParse(base).success, true);
+  assert.equal(briefSchema.safeParse({ ...base, headline: "Half a foot at Vail, weekend storm growing" }).success, true);
+  assert.equal(briefSchema.safeParse({ ...base, headline: "x".repeat(121) }).success, false);
   const withOutlook = {
     ...base,
     modelOutlook: {
