@@ -6,6 +6,7 @@ const CLOSED_SNOW_ORIGIN =
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = z.string().min(1).max(600).refine((s) => !/https?:|<|>|[\x00-\x1f]/i.test(s));
+const headline = z.string().min(1).max(120).refine((s) => !/https?:|<|>|[\x00-\x1f]/i.test(s));
 const pass = z.enum(["epic", "ikon"]);
 const outlookRegion = z.object({
   id: text,
@@ -33,6 +34,7 @@ const modelOutlook = z.object({
 export const briefSchema = z.object({
   schemaVersion: z.literal(1), date, generatedAt: z.string().datetime(),
   edition: z.enum(["morning", "evening"]).optional(),
+  headline: headline.optional(),
   paragraphs: z.array(text).min(1).max(3),
   picks: z.array(z.object({
     resortId: z.string().regex(/^[a-z]+(?:-[a-z]+)*$/), resortName: text, date,

@@ -116,9 +116,8 @@
 }
 
 .clank{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px;max-width:850px;line-height:1.5}
-.clankHeader{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 12px;margin-bottom:8px}
-.clankHeader h2{font-size:16px;font-weight:700}.clankHeader time{font-size:11px;color:var(--muted)}.clank p+p{margin-top:6px}
-.clankPicks{margin:8px 0 0;border-top:1px solid var(--line);padding:8px 0 0;list-style:none}.clankPicks li+li{margin-top:4px}.clankPicks strong{color:var(--accent)}
+.clankHeader{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 12px;margin-bottom:6px}
+.clankHeader h2{font-size:16px;font-weight:700}.clankHeader .clankEyebrow{font-size:12px;font-weight:650;color:var(--muted);letter-spacing:.01em}.clankHeader time{font-size:11px;color:var(--muted)}.clankHeadline{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:-.01em;color:var(--foreground);margin-bottom:6px}.clank p+p{margin-top:6px}
 .modelOutlook{margin:10px 0 0;border-top:1px solid var(--line);padding:10px 0 0}
 .modelOutlookSolo{margin:0;padding:0}
 .modelOutlookHeader{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
