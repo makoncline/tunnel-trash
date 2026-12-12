@@ -1,5 +1,5 @@
 import { Pin } from "lucide-react";
-import type { Brief } from "@/lib/closed-snow-brief";
+import { selectActiveOutlook, type Brief } from "@/lib/closed-snow-brief";
 import type { ForecastFeed } from "@/lib/closed-snow-forecast";
 import { orderOutlookRegions } from "@/lib/closed-snow-pins";
 import styles from "./snow.module.css";
@@ -18,14 +18,7 @@ export function ClankBrief({
   pinnedResorts?: readonly string[];
   regionByResort?: Record<string, string | undefined>;
 }) {
-  const forecastOutlook = forecast?.outlook ?? null;
-  const briefOutlook = brief?.modelOutlook ?? null;
-  const outlook =
-    forecastOutlook && briefOutlook
-      ? Date.parse(forecastOutlook.initializedAt) >= Date.parse(briefOutlook.initializedAt)
-        ? forecastOutlook
-        : briefOutlook
-      : forecastOutlook ?? briefOutlook;
+  const outlook = selectActiveOutlook(forecast?.outlook, brief?.modelOutlook);
   if (!brief && !outlook) return null;
   return (
     <section className={styles.clank} aria-labelledby={brief ? "clank-heading" : "outlook-heading"}>

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, openTrailPercent, reportedSnowByDate, reportOf, reportStake, skiDayHeading, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
 import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, roadsSchema, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
-import { briefSchema } from "../src/lib/closed-snow-brief.ts";
+import { briefSchema, selectActiveOutlook } from "../src/lib/closed-snow-brief.ts";
 import {
   AUTO_RELOAD_COOLDOWN_MS,
   buildDocumentRefreshUrl,
@@ -506,6 +506,14 @@ test("brief schema accepts briefs with or without model outlook and rejects inva
       events: [{ ...withOutlook.modelOutlook.events[0], trend: "sideways" }],
     },
   }).success, false);
+
+  const briefRun = { initializedAt: "2026-12-12T00:00:00.000Z", label: "brief" };
+  const sameRunForecast = { initializedAt: "2026-12-12T00:00:00.000Z", label: "forecast-same" };
+  const newerRunForecast = { initializedAt: "2026-12-12T12:00:00.000Z", label: "forecast-newer" };
+  assert.equal(selectActiveOutlook(sameRunForecast, briefRun), briefRun);
+  assert.equal(selectActiveOutlook(newerRunForecast, briefRun), newerRunForecast);
+  assert.equal(selectActiveOutlook(sameRunForecast, null), sameRunForecast);
+  assert.equal(selectActiveOutlook(null, briefRun), briefRun);
 });
 
 test("PWA version check bounds automatic reloads, retries after cooldown, and builds cache-busted refresh URLs", () => {

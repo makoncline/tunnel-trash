@@ -43,6 +43,19 @@ export const briefSchema = z.object({
   modelOutlook: modelOutlook.optional(),
 }).strict();
 export type Brief = z.infer<typeof briefSchema>;
+export type OutlookSource = { initializedAt: string };
+
+export function selectActiveOutlook<T extends OutlookSource>(
+  forecastOutlook: T | null | undefined,
+  briefOutlook: T | null | undefined,
+): T | null {
+  if (forecastOutlook && briefOutlook) {
+    return Date.parse(forecastOutlook.initializedAt) > Date.parse(briefOutlook.initializedAt)
+      ? forecastOutlook
+      : briefOutlook;
+  }
+  return forecastOutlook ?? briefOutlook ?? null;
+}
 
 export { currentBrief } from "./closed-snow-freshness.ts";
 
