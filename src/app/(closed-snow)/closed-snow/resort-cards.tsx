@@ -1001,10 +1001,17 @@ function ResortCard({
               .filter(Boolean)
               .join(" · ")}
           >
-            <span className={styles.dot} />
-            <span>
-              {statusLabel}
-              {liftBadge ? ` · ${liftBadge}` : ""}
+            <span className={styles.statusInfo}>
+              <span className={styles.availability}>
+                <span className={styles.dot} />
+                {statusLabel}
+              </span>
+              {liftBadge && (
+                <span>
+                  <span className={styles.statusSeparator}> · </span>
+                  {liftBadge}
+                </span>
+              )}
             </span>
             <span className={styles.statusArrow} aria-hidden="true">↗</span>
           </a>
@@ -1074,6 +1081,9 @@ function ResortCard({
               <button
                 type="button"
                 className={styles.hero}
+                data-new-snow={
+                  resort.report.status === "current" && !stakeBare && (fresh?.max ?? 0) > 0
+                }
                 aria-label={`${freshLabel} ${inches(fresh)}. ${reportStatus}. ${stamp(reportedAt)}. ${today.stake ? "Open saved morning image." : "No saved morning image."}`}
                 onClick={(event) => openDay(today, event.currentTarget)}
               >

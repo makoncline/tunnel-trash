@@ -1,0 +1,218 @@
+@font-face {
+  font-family: Geist;
+  src: url("/type/geist.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Snowprint;
+  src: url("/type/snowprint.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+main[data-polished],
+html:has(main[data-polished]) [data-slot="dialog-content"],
+html:has(main[data-polished]) [role="menu"] {
+  --contours: url("/resort-art/contours.svg");
+  --panel-contours: var(--contours) right top / 186px auto no-repeat;
+  --paper: #fff9ec;
+  --background: #10161c;
+  --surface: #19232e;
+  --line: #344452;
+  --foreground: #f7f6f1;
+  --muted: #b8c7d4;
+  --accent: #a9daf3;
+  --warm: #ffbd91;
+  --fresh: #87dbb3;
+  --warning: #ffcf96;
+  font-family: Geist, system-ui, sans-serif;
+  letter-spacing: -0.008em;
+  font-variant-numeric: tabular-nums;
+}
+html:has(main[data-polished]) {
+  background: #10161c;
+}
+main[data-polished] {
+  --inset: max(
+    clamp(10px, 2.9vw, 18px),
+    env(safe-area-inset-left),
+    env(safe-area-inset-right)
+  );
+  padding: 0 var(--inset) calc(94px + env(safe-area-inset-bottom));
+}
+main[data-polished] button,
+.views-list button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+main[data-polished] button:disabled {
+  cursor: default;
+}
+.daily-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  text-align: left;
+  background: #1e304b;
+  width: 100%;
+  height: 100%;
+}
+.daily-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 42% 47% at 83% 12%,
+      #091325b5 0%,
+      #0b172ba3 50%,
+      transparent 86%
+    ),
+    radial-gradient(
+      ellipse 50% 54% at 8% 4%,
+      #0f1d35cf 10%,
+      #11203c89 59%,
+      transparent 92%
+    ),
+    linear-gradient(180deg, transparent 75%, #10161c80 90%, var(--background) 100%),
+    radial-gradient(
+      ellipse at 9% 109%,
+      #08101df5 10%,
+      #08101dd9 28%,
+      transparent 48%
+    );
+}
+.daily-view:focus-visible {
+  outline-offset: -4px !important;
+}
+.resort-panorama {
+  object-fit: cover;
+  object-position: center;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.view-caption {
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--inset) + 4px);
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font:
+    520 11.5px/1.35 Geist,
+    system-ui,
+    sans-serif;
+  color: #f5f3ee;
+  text-shadow: 0 1px 4px #041226;
+  letter-spacing: 0.002em;
+}
+.view-caption svg:first-child {
+  color: #ffcc9e;
+}
+.view-caption svg:last-child {
+  margin-left: -3px;
+}
+.view-caption b {
+  font-weight: 680;
+}
+.view-caption .separator {
+  opacity: 0.74;
+}
+.daily-view:hover b {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.views-dialog[data-slot] {
+  width: min(100%, 900px);
+  background: #121a22;
+}
+.views-dialog[data-slot] header p {
+  line-height: 1.45;
+  max-width: 490px;
+}
+.views-list {
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 13px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 14px 14px max(24px, env(safe-area-inset-bottom));
+  scroll-padding-block: 10px;
+}
+.views-list button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  font:
+    500 12px/1.25 Geist,
+    system-ui,
+    sans-serif;
+  text-align: left;
+}
+.views-list button[aria-pressed="true"] {
+  border-color: var(--warm);
+}
+.views-list button:hover {
+  border-color: var(--accent);
+}
+.views-list button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.views-list .resort-panorama {
+  aspect-ratio: 720/246;
+  height: auto;
+}
+.view-label {
+  display: flex;
+  align-items: center;
+  padding: 9px 10px;
+  gap: 4px 7px;
+  color: var(--muted);
+  min-height: 43px;
+  flex-wrap: wrap;
+}
+.view-label b {
+  color: var(--foreground);
+  font-weight: 640;
+  font-size: 13px;
+}
+.view-label svg {
+  color: var(--warm);
+  flex: none;
+  margin-left: auto;
+}
+.today-label {
+  font-size: 10.5px;
+  background: #ffc19518;
+  color: var(--warm);
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+@media (min-width: 760px) {
+  main[data-polished] {
+    --inset: max(18px, calc((100vw - 1420px) / 2));
+  }
+  .view-caption {
+    font-size: 13px;
+    bottom: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .view-caption {
+    font-size: 10.5px;
+    bottom: 7px;
+  }
+  .view-label b,
+  .view-label {
+    font-size: 11px;
+  }
+}
