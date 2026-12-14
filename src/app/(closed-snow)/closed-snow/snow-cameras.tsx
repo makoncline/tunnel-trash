@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { DailyView } from "./design";
+import "./options.css";
 import {
   assetUrl,
   CLOSED_SNOW_ORIGIN,
@@ -144,6 +146,7 @@ export function SnowCameras({
   const [mode, setMode] = useState<CameraMode>("morning");
   const [filters, setFilters] = useState(defaultPreferences.filters);
   const [overrides, setOverrides] = useState<Record<string, CameraMode>>({});
+  const polished = !focusResort;
   const [selected, setSelected] = useState<{ resortId: string; name: string } | null>(null);
   const [pendingUpdateBuild, setPendingUpdateBuild] = useState<string | null>(null);
   const [media, setMedia] = useState("morning");
@@ -715,7 +718,7 @@ export function SnowCameras({
     : null;
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-polished={polished || undefined}>
       <div
         className={styles.pullIndicator}
         data-pulling={pullDistance > 0 && !pullRefreshing ? "true" : undefined}
@@ -793,6 +796,10 @@ export function SnowCameras({
         </header>
       ) : (
         <header className={styles.toolbar}>
+          <DailyView
+            key={denverDateString(checkedAt)}
+            date={denverDateString(checkedAt)}
+          />
           <h1 onClick={handleTitleTap}>Closed Snow</h1>
           <div className={styles.toolbarMeta}>
             <div className={styles.toolbarText}>

@@ -43,6 +43,9 @@
 .base{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .headerRight{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0}
 .status{display:inline-flex;align-items:center;gap:5px;align-self:center;flex-shrink:0;font-size:11px;line-height:1.3;color:var(--muted);text-decoration:none}
+.statusInfo{display:flex;align-items:center;white-space:nowrap}
+.statusSeparator{white-space:pre}
+.availability{display:inline-flex;align-items:center;gap:5px}
 .status:hover{text-decoration:underline;text-underline-offset:3px}
 .statusArrow{font-size:10px;opacity:.75}
 .pinButton{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer;flex:none;opacity:.72;transition:color 120ms ease,border-color 120ms ease,background-color 120ms ease,opacity 120ms ease}
@@ -188,3 +191,143 @@
 .sparkLabels{display:flex;justify-content:space-between;gap:8px;margin-top:2px;padding:0 2.1% 0 12.8%;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 .detailAlerts{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.4;color:var(--foreground)}
 .detailAlertLoc{color:var(--muted)}
+
+/* Studies */
+
+:global([data-polished]) .cards{gap:15px}
+:global([data-polished]) .card {
+  container-type: inline-size;
+  border-radius: 14px;
+  background: linear-gradient(to top, #17212b, #1d2935 164px);
+}
+:global([data-polished]) .cardPinned {
+  border-color: #ce9b78;
+}
+:global([data-polished]) .media{border-radius:13px 13px 0 0}
+:global([data-polished]) .header {
+  gap: 1px 8px;
+  padding: 8px 12px 3px;
+}
+:global([data-polished]) .header:has(.base) {
+  display: grid;
+  grid-template-columns: auto max-content minmax(min-content, 1fr);
+}
+:global([data-polished]) .header h3 {
+  font: 400 clamp(17px, 5.55cqi, 22px)/1.25 Snowprint, Impact, sans-serif;
+  letter-spacing: .024em;
+  word-spacing: .025em;
+  transform: skewX(-7deg);
+  color: var(--paper);
+  min-width: min-content;
+}
+:global([data-polished]) .name{letter-spacing:inherit;min-height:32px}
+:global([data-polished]) .headerRight{gap:2px;justify-content:flex-end}
+:global([data-polished]) .base{font-size:11.5px}
+:global([data-polished]) .status {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto;
+  align-content: center;
+  align-items: last baseline;
+  flex-shrink: 1;
+  gap: 4px;
+  font-size: clamp(11px, 3.1cqi, 12px);
+  font-weight: 520;
+  line-height: 1.2;
+  min-height: 33px;
+}
+:global([data-polished]) .statusInfo {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+:global([data-polished]) .statusSeparator{display:none}
+:global([data-polished]) .statusInfo > span + span{color:#dbe7ed}
+:global([data-polished]) .availability{gap:4px}
+:global([data-polished]) .status.open{color:var(--fresh)}
+:global([data-polished]) .dot{width:6px;height:6px}
+:global([data-polished]) .pinButton{height:35px;width:35px;opacity:1}
+:global([data-polished]) .pinButton svg{height:15px;width:15px;transform:rotate(24deg)}
+:global([data-polished]) .weatherRow{gap:5px;padding:0 12px 9px}
+:global([data-polished]) .driveLink{min-height:32px;min-width:32px;font-size:11.5px}
+:global([data-polished]) .driveLink:not(.driveWarn,.driveSevere) svg:first-child{color:var(--accent)}
+:global([data-polished]) .weather{gap:2px 7px;font-size:12px;color:#dce6ee}
+:global([data-polished]) .weather span:first-of-type{font-weight:625;color:var(--foreground)}
+:global([data-polished]) .weather time{font-weight:660;color:var(--accent)}
+:global([data-polished]) .history{padding:0 12px 12px}
+:global([data-polished]) .plot{row-gap:4px}
+:global([data-polished]) .period{font-size:11px;color:var(--muted);font-weight:500}
+:global([data-polished]) .period :is(.total,.incomplete){font-weight:700}
+:global([data-polished]) .timeline{gap:9px}
+:global([data-polished]) .history .day{font-size:11px;min-height:44px;gap:3px}
+:global([data-polished]) .history :is(.day,.hero):focus-visible{outline-offset:-2px}
+:global([data-polished]) .fill{background:linear-gradient(#c7eafa,#84bfdd)}
+:global([data-polished]) .zero{background:#668599}
+:global([data-polished]) .track{height:25px}
+:global([data-polished]) .value{font-size:10.5px}
+:global([data-polished]) .hero {
+  background: var(--contours) right top / 114px auto no-repeat, #273d50;
+  border-radius: 9px;
+  padding: 4px 7px;
+  gap: 3px;
+  color: #c0e6fc;
+  box-shadow: inset 0 0 0 1px #c0e6fc26;
+}
+:global([data-polished]) .hero[data-new-snow="true"] {
+  background: var(--contours) right top / 114px auto no-repeat, linear-gradient(145deg, #d4efff, #90c8e4);
+  color: #0e283d;
+}
+:global([data-polished]) .hero time{font-size:10.5px;font-weight:560;color:var(--muted)}
+:global([data-polished]) .hero[data-new-snow="true"] time{color:inherit}
+:global([data-polished]) .fresh{font-size:27px;letter-spacing:-.045em;font-weight:790}
+:global([data-polished]) .fresh.range2{font-size:18px}
+:global([data-polished]) :is(.clipPill,.clipIconPill,.caption,.stateSwitch) {
+  border-color: #e2f2ff47;
+  background: #0a1320e8;
+  box-shadow: 0 1px 6px #070c1733;
+}
+:global([data-polished]) .clipPill{min-height:34px;font-size:11.5px;font-weight:600}
+:global([data-polished]) :is(.clipPill,.clipIconPill) svg {fill:currentColor;color:var(--warm)}
+:global([data-polished]) .caption{font-size:11.5px;min-height:30px;font-weight:510}
+:global([data-polished]) .stateOption{min-height:30px}
+:global([data-polished]) .holdHint {
+  background: #0a1320bf;
+  border-color: transparent;
+  color: #e0eaf2;
+  border-radius: 6px;
+}
+:global([data-polished]) .emptyFilter {
+  background: var(--panel-contours), var(--surface);
+}
+:global([data-polished]) :is(.hero,.clipPill,.driveLink):active{filter:brightness(.87)}
+@container (max-width:350px) {
+ :global([data-polished]) .header{padding-inline:9px;column-gap:6px}
+ :global([data-polished]) .weatherRow{padding-inline:9px}
+ :global([data-polished]) .weather{font-size:11px}
+ :global([data-polished]) .history{padding-inline:9px}
+}
+
+:global(html:has(main[data-polished])) .dialog {
+  & .section h4{color:var(--warm);font-size:11.5px;font-weight:650;letter-spacing:.065em}
+  & .sectionHeading a{font-size:12px;color:var(--accent)}
+  & .actions a {
+    min-height: 39px;
+    padding-inline: clamp(5px, 7vw - 17px, 12px);
+    font-size: clamp(11.5px, 3.5vw, 12px);
+  }
+  & .totals dd{font-size:clamp(17px, 5vw, 21px);font-weight:695}
+  & .totals dt{font-size:11.5px;overflow-wrap:anywhere}
+  & .totals div:first-child dd{color:var(--accent)}
+  & .note{font-size:12px}
+  & .totals{grid-template-columns:repeat(5,minmax(min-content,1fr));gap:6px}
+  & .dayRow strong{color:var(--accent)}
+}
+
+:global(html:has(main[data-polished])) .driveMenu {
+  max-width: calc(100vw - 20px);
+  background: var(--surface)!important;
+  border-color: var(--line)!important;
+  & .driveMenuLabel{color:var(--paper)!important;font-size:13px!important}
+  & .driveMenuMeta{color:var(--muted);font-size:12px;line-height:1.45;border-color:var(--line)}
+  & .driveMenuItem{min-height:42px!important}
+  & .driveMenuItem:is([data-highlighted], :hover){background:#304458!important}
+}

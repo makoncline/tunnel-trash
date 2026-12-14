@@ -567,3 +567,28 @@
     padding: 0 12px;
   }
 }
+
+:global(html:has(main[data-polished])) .wrap {
+  & .grid {
+    min-width: 0;
+    grid-template-columns: var(--rail) repeat(3, minmax(0, 1fr)) minmax(31px, 1fr) repeat(7, minmax(0, 1fr));
+  }
+  & .reportedPair:has(.clippedLabel) {
+    grid-template-columns: minmax(16px, 1fr) minmax(0, 1fr);
+  }
+  & .readoutRow { padding-bottom: 5px; font-size: 11px; line-height: 1.4 }
+  & .readoutText { white-space: normal; overflow: visible }
+  & .historyToggle { min-height: 40px; color: var(--accent); font-size: 12px }
+  & .keyText { color: var(--muted); padding-block: 5px }
+}
+
+@media (max-width: 366px) {
+  :global(html:has(main[data-polished])) .wrap {
+    & .grid:not(.gridCollapsed) { --rail: 30px }
+    & .bracketPast { gap: 2px; justify-content: center; padding: 0; font-size: 9px }
+    & .bracketPast::before,
+    & .bracketPast::after { display: none }
+    & .bracketToday { font-size: 8px }
+    & .dayCell { padding-inline: 1px }
+  }
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 180" fill="none">
+  <defs>
+    <radialGradient id="fade" cx="96%" cy="0" r="93%">
+      <stop stop-color="white" stop-opacity=".19"/>
+      <stop offset=".55" stop-color="white" stop-opacity=".065"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="crop"><path fill="url(#fade)" d="M0 0h284v180H0z"/></mask>
+  </defs>
+  <g mask="url(#crop)" stroke="#b4d9ed" stroke-width=".85" stroke-linejoin="round">
+    <path d="M25-8C22 42 66 70 115 81S138 138 226 181"/>
+    <path d="M36-8C33 44 72 61 117 76S153 142 250 180"/>
+    <path d="M48-8C45 40 82 54 120 71S166 146 284 176"/>
+    <path d="M63-8C58 28 80 46 121 64S161 124 242 154Q267 164 289 161"/>
+    <path d="M76-8C66 32 107 51 128 60C164 74 163 102 215 131S280 148 292 150"/>
+    <path d="M90-8C80 33 106 38 138 55S174 99 220 121S254 135 288 139" stroke-width="1.25"/>
+    <path d="M103-7C91 29 118 39 143 49C177 64 172 84 223 113S266 125 289 129"/>
+    <path d="M114-6C103 25 122 31 148 44S176 79 229 105S269 115 289 121"/>
+    <path d="M124-6C114 19 132 29 152 38S182 79 229 96Q263 109 289 111"/>
+    <path d="M133-7C126 18 143 26 160 35S190 76 234 88Q266 97 290 100"/>
+    <path d="M141-7C141 23 162 19 174 35S201 78 241 81Q270 84 289 92" stroke-width="1.2"/>
+    <path d="M152-7C150 15 176 19 183 32S209 73 244 73Q266 73 288 84"/>
+    <path d="M164-8C160 10 181 12 190 28S212 66 244 64Q266 62 288 74"/>
+    <path d="M179-8C182 11 196 12 205 31C225 71 246 44 288 65"/>
+    <path d="M193-8C192 9 206 5 215 30C226 55 255 34 289 55"/>
+    <path d="M204-10C201 7 218 11 222 24C229 45 261 28 288 43"/>
+    <path d="M217-9C214 18 244 38 266 25C274 20 278 26 292 32" stroke-width="1.2"/>
+    <path d="M228-9C225 6 240 23 257 18C272 13 275 13 289 21"/>
+    <path d="M241-7Q237 9 254 10C264 10 274-2 289 8"/>
+    <path d="M248-6Q252 10 263-6"/>
+  </g>
+</svg>
