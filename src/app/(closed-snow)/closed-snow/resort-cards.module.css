@@ -1,7 +1,6 @@
 .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:24px}
 .cardsSingle{grid-template-columns:minmax(0,1fr)!important;max-width:640px}
 .card{display:flex;flex-direction:column;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;cursor:pointer}
-.card:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 380px}
 .cardPinned{border-color:color-mix(in srgb,var(--warning) 42%,var(--line))}
 .cameraOnly{cursor:default}
 .media{position:relative;margin:0;border-radius:15px 15px 0 0;overflow:hidden}
@@ -9,9 +8,10 @@
 .stake>img:first-child{position:absolute;inset:0;width:100%;height:100%}
 .stake:hover>img:first-child{filter:brightness(1.06)}
 .inlineClipStage{position:relative;aspect-ratio:16/9;width:100%;background:var(--background)}
-.inlineVideo,.inlineGuide{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.inlineVideo{cursor:pointer}
-.inlineGuide{pointer-events:none}
+.inlinePoster,.inlineVideo,.inlineGuide{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.inlinePoster,.inlineGuide{pointer-events:none}
+.inlineVideo{cursor:pointer;opacity:0;transition:opacity 80ms ease}
+.inlineVideo[data-ready="true"]{opacity:1}
 .inlineClipError{position:absolute;inset:0;display:grid;place-content:center;margin:0;color:var(--warning);font-size:12px}
 .noImageBox{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;border-bottom:1px solid var(--line)}
 .noImage{margin:0;color:var(--warning);font-size:12px}

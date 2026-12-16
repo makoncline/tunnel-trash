@@ -12,7 +12,7 @@ const referenceDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric",
 });
 
-export function StakePhoto({ frame, reference, label, className, onOpen, children, loading, preferThumbnail = false, unavailable = "Image unavailable" }: {
+export function StakePhoto({ frame, reference, label, className, onOpen, children, loading, fetchPriority, preferThumbnail = false, unavailable = "Image unavailable" }: {
   frame: Frame;
   reference?: Reference | null;
   label: string;
@@ -20,6 +20,7 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
   onOpen?: (button: HTMLButtonElement) => void;
   children?: ReactNode;
   loading?: "eager" | "lazy";
+  fetchPriority?: "high" | "low" | "auto";
   preferThumbnail?: boolean;
   unavailable?: string;
 }) {
@@ -37,6 +38,7 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
     setShown({ imageFile: nextImageFile, overlayFile: nextOverlayFile });
   }
   const [failedFile, setFailedFile] = useState<string | null>(null);
+  const [loadedImageFile, setLoadedImageFile] = useState<string | null>(null);
   const [loadReference, setLoadReference] = useState(false);
   const [readyReference, setReadyReference] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
@@ -52,9 +54,17 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
         ? nextOverlayFile
         : shown.overlayFile;
   const failed = failedFile === activeImageFile;
+  const imageLoaded = loadedImageFile === activeImageFile && !failed;
   const comparing = held && readyReference === reference?.image.file;
 
   useEffect(() => () => clearTimeout(press.current?.timer), []);
+
+  useEffect(() => {
+    const img = imageRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoadedImageFile(activeImageFile);
+    }
+  }, [activeImageFile]);
 
   useEffect(() => {
     if (shown.imageFile === nextImageFile) return;
@@ -65,6 +75,7 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
     const commit = () => {
       if (cancelled) return;
       setShown({ imageFile: nextImageFile, overlayFile: nextOverlayFile });
+      setLoadedImageFile(nextImageFile);
       setFailedFile((current) => (current === nextImageFile ? null : current));
     };
 
@@ -159,9 +170,12 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
         alt={onOpen ? "" : label}
         loading={loading}
         decoding="async"
-        fetchPriority={loading === "eager" ? "high" : undefined}
+        fetchPriority={fetchPriority ?? (loading === "eager" ? "high" : undefined)}
         draggable={false}
-        onLoad={() => setFailedFile((current) => (current === activeImageFile ? null : current))}
+        onLoad={() => {
+          setLoadedImageFile(activeImageFile);
+          setFailedFile((current) => (current === activeImageFile ? null : current));
+        }}
         onError={() => {
           if (activeImageFile === thumbnailFile) setFailedThumbnail(activeImageFile);
           else setFailedFile(activeImageFile);
@@ -171,11 +185,12 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
         // eslint-disable-next-line @next/next/no-img-element
         <img
           className={styles.guide}
+          data-ready={imageLoaded ? "true" : undefined}
           crossOrigin="anonymous"
           src={assetUrl(activeOverlayFile)}
           loading={loading}
           decoding="async"
-          fetchPriority={loading === "eager" ? "high" : undefined}
+          fetchPriority={fetchPriority ?? (loading === "eager" ? "high" : undefined)}
           alt=""
           draggable={false}
         />
@@ -189,7 +204,7 @@ export function StakePhoto({ frame, reference, label, className, onOpen, childre
             onLoad={() => setReadyReference(reference.image.file)} />
           {reference.overlay && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.guide} crossOrigin="anonymous" src={assetUrl(reference.overlay.file)} alt="" draggable={false} />
+            <img className={styles.guide} data-ready={comparing ? "true" : undefined} crossOrigin="anonymous" src={assetUrl(reference.overlay.file)} alt="" draggable={false} />
           )}
           <span className={styles.referenceLabel}>Clear reference · {referenceDate.format(new Date(reference.capturedAt))}</span>
         </span>
