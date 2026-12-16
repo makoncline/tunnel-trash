@@ -183,6 +183,7 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
           <Link
             key={resort.id}
             href={`/closed-snow/${resort.id}`}
+            prefetch={false}
             className={styles.resortDirectoryLink}
           >
             {resort.name}

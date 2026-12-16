@@ -706,7 +706,7 @@ export function AvailableStakes({
               recordAction={recordAction}
             />
             <header className={styles.header}>
-              <h3>{entry.name}</h3>
+              <h2>{entry.name}</h2>
               {onTogglePin && (
                 <div className={styles.headerRight}>
                   <button
@@ -1026,7 +1026,7 @@ function ResortCard({
         recordAction={recordAction}
       />
       <header className={styles.header}>
-        <h3>
+        <h2>
           <button
             ref={name}
             type="button"
@@ -1037,7 +1037,7 @@ function ResortCard({
           >
             {resort.name}
           </button>
-        </h3>
+        </h2>
         <span className={styles.base}>Base {inches(report?.base ?? null)}</span>
         <div className={styles.headerRight}>
           <a

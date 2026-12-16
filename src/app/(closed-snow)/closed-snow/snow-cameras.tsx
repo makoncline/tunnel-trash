@@ -155,7 +155,8 @@ export function SnowCameras({
   const savedPreferences = useRef(defaultPreferences);
   const [linkedResortId, setLinkedResortId] = useState<string | null>(null);
   const scrolledToLinkedResort = useRef(false);
-  const [checkedAt, setCheckedAt] = useState(Math.max(asOf, conditions.checkedAt));
+  const [browserTime, setBrowserTime] = useState<number | null>(null);
+  const checkedAt = browserTime ?? Math.max(asOf, conditions.checkedAt);
   const lastFeedCheck = useRef(Math.min(asOf, morning.checkedAt, conditions.checkedAt));
   const nextWeatherCheck = useRef(0);
   const lastVersionCheckRef = useRef(0);
@@ -341,7 +342,7 @@ export function SnowCameras({
           requests.push(
             loadConditions().then((value) => {
               if (value.entries.length) setResorts(value);
-              setCheckedAt(Date.now());
+              setBrowserTime(Date.now());
             }),
             loadFeed("morning").then((nextMorning) => {
               if (nextMorning.entries.length) {
@@ -396,7 +397,7 @@ export function SnowCameras({
     const onVisible = () => {
       if (document.hidden) return;
       const now = Date.now();
-      setCheckedAt(now);
+      setBrowserTime(now);
       if (now - lastFeedCheck.current >= FEED_REFRESH_MS) void refreshFeeds();
       void refreshWeather();
       void checkForAppUpdate();
@@ -563,7 +564,7 @@ export function SnowCameras({
     ].filter((at) => at > checkedAt);
     const nextCheck = Math.min(nextMinute, ...thresholds);
     const timer = setTimeout(
-      () => setCheckedAt(Date.now()),
+      () => setBrowserTime(Date.now()),
       Math.max(0, nextCheck - now),
     );
     return () => clearTimeout(timer);
@@ -669,7 +670,9 @@ export function SnowCameras({
     openSeasonResorts.length > 0 &&
     reportedOpenCount < openSeasonResorts.length;
   const reportAgeMinutes = Math.max(0, Math.floor((checkedAt - reportBuiltAt) / 60_000));
-  const refreshLabel = reportAgeMinutes ? `Updated ${reportAgeMinutes}m ago` : "Updated just now";
+  const refreshLabel = browserTime === null && reportsAvailable
+    ? `Updated ${shortClock(reportBuiltAt)}`
+    : reportAgeMinutes ? `Updated ${reportAgeMinutes}m ago` : "Updated just now";
   const updatingFromCache = refreshing && freshness !== "fresh";
   let freshMetaLabel: string | null = null;
   if (updatingFromCache) {
@@ -1009,6 +1012,7 @@ export function SnowCameras({
               <Link
                 key={item.id}
                 href={`/closed-snow/${item.id}`}
+                prefetch={false}
                 className={styles.resortDirectoryLink}
               >
                 {item.name}

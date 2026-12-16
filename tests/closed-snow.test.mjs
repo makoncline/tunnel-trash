@@ -678,3 +678,31 @@ test("openTrailPercent computes rounded open terrain percent and handles edge ca
   assert.equal(openTrailPercent({ open: 5, total: 0 }), null);
   assert.equal(openTrailPercent(null), null);
 });
+
+test("ISR uses source timestamps and live checks use the browser clock", async (t) => {
+  const read = async name => JSON.parse(await readFile(new URL(`fixtures/closed-snow/${name}.json`, import.meta.url)));
+  const morning = await read("morning");
+  const conditions = await read("conditions");
+  conditions.builtAt = recordedBuild;
+  const request = async url => Response.json(url.endsWith("morning.json") ? morning : conditions, {
+    headers: { "x-request-id": "request", "x-correlation-id": "correlation" },
+  });
+  const isr = { revalidate: 21600 };
+  const generated = Date.parse(morning.generatedAt);
+  const built = Date.parse(conditions.builtAt);
+  t.mock.timers.enable({ apis: ["Date"], now: Math.max(generated, built) + 21_600_000 });
+  for (let i = 0; i < 2; i++) {
+    const cached = await loadFeed("morning", request, isr);
+    assert.equal(cached.checkedAt, generated);
+    assert.equal(cached.requestId, null);
+    assert.equal(cached.correlationId, null);
+    assert.equal((await loadConditions(request, Date.now, isr)).checkedAt, built);
+    t.mock.timers.tick(60_000);
+  }
+  assert.equal((await loadFeed("morning", request)).checkedAt, Date.now());
+  assert.equal((await loadConditions(request)).checkedAt, Date.now());
+
+  const offline = async () => new Response(null, { status: 503 });
+  assert.equal((await loadFeed("morning", offline, isr)).checkedAt, 0);
+  assert.equal((await loadConditions(offline, Date.now, isr)).checkedAt, 0);
+});

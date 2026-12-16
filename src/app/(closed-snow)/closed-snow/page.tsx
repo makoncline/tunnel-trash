@@ -77,7 +77,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 60;
+export const revalidate = 21600;
 
 export const viewport: Viewport = {
   themeColor: "#111516",
@@ -104,7 +104,7 @@ function compactForecastForSsr(
 }
 
 export default async function ClosedSnowPage() {
-  const isr = { revalidate: 60 };
+  const isr = { revalidate };
   const [morning, conditions, brief, roads, forecast, resortsMeta] = await Promise.all([
     loadFeed("morning", fetch, isr),
     loadConditions(fetch, Date.now, isr),
