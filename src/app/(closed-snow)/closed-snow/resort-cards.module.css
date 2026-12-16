@@ -37,7 +37,7 @@
 .warning{color:var(--warning)!important}
 .stateOption.warning[aria-pressed="true"]{color:var(--background)!important;background:var(--warning)}
 .header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 12px 4px}
-.header h3{margin:0;min-width:0;font-size:17px;font-weight:750;letter-spacing:-.02em;line-height:1.2}
+.header h2{margin:0;min-width:0;font-size:17px;font-weight:750;letter-spacing:-.02em;line-height:1.2}
 .name{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .name:hover{text-decoration:underline;text-underline-offset:3px}
 .base{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -212,7 +212,7 @@
   display: grid;
   grid-template-columns: auto max-content minmax(min-content, 1fr);
 }
-:global([data-polished]) .header h3 {
+:global([data-polished]) .header h2 {
   font: 400 clamp(17px, 5.55cqi, 22px)/1.25 Snowprint, Impact, sans-serif;
   letter-spacing: .024em;
   word-spacing: .025em;

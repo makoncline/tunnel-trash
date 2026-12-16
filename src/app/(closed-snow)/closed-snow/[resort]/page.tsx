@@ -15,7 +15,7 @@ import {
 import { currentBuildId } from "@/lib/closed-snow-version";
 import { SnowCameras } from "../snow-cameras";
 
-export const revalidate = 60;
+export const revalidate = 21600;
 
 export const viewport: Viewport = {
   themeColor: "#111516",
@@ -59,7 +59,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const resort = findSeoResort(resortId);
   if (!resort) return {};
 
-  const isr = { revalidate: 60 };
+  const isr = { revalidate };
   const [morning, conditions, roads] = await Promise.all([
     loadFeed("morning", fetch, isr),
     loadConditions(fetch, Date.now, isr),
@@ -117,7 +117,7 @@ export default async function ResortSnowStakePage({ params }: PageProps) {
   const resort = findSeoResort(resortId);
   if (!resort) notFound();
 
-  const isr = { revalidate: 60 };
+  const isr = { revalidate };
   const [morning, conditions, roads, forecast, resortsMeta] = await Promise.all([
     loadFeed("morning", fetch, isr),
     loadConditions(fetch, Date.now, isr),

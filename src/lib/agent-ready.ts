@@ -578,7 +578,7 @@ export function formatResortLine(resort: NonNullable<SkiDaySummary["resorts"]>[n
 async function fetchLiveSkiDay(): Promise<SkiDaySummary | null> {
   try {
     const res = await fetch(`${CLOSED_SNOW_API_ORIGIN}/v1/ski-day.json?includeBrief=false`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 300 },
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;

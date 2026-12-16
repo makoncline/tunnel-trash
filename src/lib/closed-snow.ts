@@ -146,9 +146,10 @@ export async function loadFeed(
   request: typeof fetch = fetch,
   options?: FetchCacheOptions,
 ): Promise<Feed> {
+  const cached = options?.revalidate !== undefined;
   const feed: Feed = {
     kind,
-    checkedAt: Date.now(),
+    checkedAt: cached ? 0 : Date.now(),
     runId: null,
     generatedAt: null,
     date: null,
@@ -163,11 +164,14 @@ export async function loadFeed(
       ...cacheInit(options),
       signal: AbortSignal.timeout(8000),
     });
-    feed.requestId = response.headers.get("x-request-id");
-    feed.correlationId = response.headers.get("x-correlation-id");
+    if (!cached) {
+      feed.requestId = response.headers.get("x-request-id");
+      feed.correlationId = response.headers.get("x-correlation-id");
+    }
     if (!response.ok) throw new Error("Feed request failed");
     const manifest = manifestSchema.parse(await response.json());
     if (manifest.kind !== kind) throw new Error("Feed kind does not match");
+    if (cached) feed.checkedAt = Date.parse(manifest.generatedAt);
     Object.assign(feed, {
       runId: manifest.runId,
       generatedAt: manifest.generatedAt,
@@ -390,7 +394,7 @@ export async function loadConditions(
   const conditions: Conditions = {
     date: null,
     builtAt: null,
-    checkedAt: now(),
+    checkedAt: options?.revalidate === undefined ? now() : 0,
     entries: [],
     issue: null,
   };
@@ -411,10 +415,9 @@ export async function loadConditions(
       if (resort.success) conditions.entries.push(resort.data);
       else skipped++;
     }
-    conditions.checkedAt = now();
-    if (
-      conditionsFreshness(conditions, conditions.checkedAt) === "unavailable"
-    ) {
+    const receivedAt = now();
+    conditions.checkedAt = options?.revalidate === undefined ? receivedAt : Date.parse(feed.builtAt);
+    if (conditionsFreshness(conditions, receivedAt) === "unavailable") {
       conditions.entries = [];
       conditions.issue = SNOW_REPORTS_OFFLINE;
     } else if (skipped) {
