@@ -23,7 +23,7 @@ const CORS_HEADERS = {
 function jsonResponse(
   body: unknown,
   contentType = "application/json; charset=utf-8",
-  cacheControl = "public, max-age=3600",
+  cacheControl = "public, max-age=3600, s-maxage=3600",
 ) {
   return new NextResponse(JSON.stringify(body), {
     status: 200,
@@ -37,7 +37,7 @@ function jsonResponse(
 
 function markdownResponse(
   body: string,
-  cacheControl = "public, max-age=3600",
+  cacheControl = "public, max-age=3600, s-maxage=3600",
   extra: Record<string, string> = {},
 ) {
   return new NextResponse(body, {
@@ -94,7 +94,7 @@ export async function GET(
     const rawPath = request.nextUrl.searchParams.get("path") ?? "/";
     const pathname = rawPath === "/closed-snow" ? "/closed-snow" : "/";
     const body = await renderPageMarkdown(pathname);
-    return markdownResponse(body, "public, max-age=60", {
+    return markdownResponse(body, "public, max-age=60, s-maxage=300", {
       Vary: "Accept",
       Link: linkHeaderValue(pathname),
     });
@@ -113,7 +113,7 @@ export async function GET(
       });
     }
     const body = await renderSearchMarkdown(query);
-    return markdownResponse(body, "public, max-age=60", {
+    return markdownResponse(body, "public, max-age=60, s-maxage=300", {
       "Accept-Query": "q",
     });
   }
