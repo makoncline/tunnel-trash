@@ -212,12 +212,37 @@ const timelineSchema = z.object({
     .length(72),
 });
 export type ClipTimeline = z.infer<typeof timelineSchema>;
-export async function loadTimeline(file: string): Promise<ClipTimeline> {
-  const response = await fetch(assetUrl(file), {
+const timelineCache = new Map<string, Promise<ClipTimeline>>();
+const preloadedClips = new Set<string>();
+
+export function loadTimeline(file: string): Promise<ClipTimeline> {
+  const existing = timelineCache.get(file);
+  if (existing) return existing;
+  const promise = fetch(assetUrl(file), {
     signal: AbortSignal.timeout(8000),
+  })
+    .then(async (response) => {
+      if (!response.ok) throw new Error("Frame times unavailable");
+      return timelineSchema.parse(await response.json());
+    })
+    .catch((error) => {
+      timelineCache.delete(file);
+      throw error;
+    });
+  timelineCache.set(file, promise);
+  return promise;
+}
+
+export function preloadClip(clip: Clip) {
+  void loadTimeline(clip.timeline.file).catch(() => undefined);
+  if (typeof window === "undefined" || preloadedClips.has(clip.asset.file)) return;
+  preloadedClips.add(clip.asset.file);
+  void fetch(assetUrl(clip.asset.file), {
+    mode: "cors",
+    credentials: "omit",
+  }).catch(() => {
+    preloadedClips.delete(clip.asset.file);
   });
-  if (!response.ok) throw new Error("Frame times unavailable");
-  return timelineSchema.parse(await response.json());
 }
 
 const depth = z.object({ min: z.number(), max: z.number() });

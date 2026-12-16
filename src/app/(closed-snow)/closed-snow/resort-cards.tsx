@@ -32,11 +32,13 @@ import {
   type Feed,
   type ReportedSnowDay,
 } from "@/lib/closed-snow-display";
-import type {
-  Camera,
-  Clip,
-  ClipTimeline,
-  ResortConditions,
+import {
+  loadTimeline,
+  preloadClip,
+  type Camera,
+  type Clip,
+  type ClipTimeline,
+  type ResortConditions,
 } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import type { ResortMetaMap } from "@/lib/closed-snow-resorts";
@@ -137,31 +139,42 @@ function hasNewSnow(resort: ResortConditions, morningView: View | null): boolean
 function InlineCardClip({
   name,
   camera,
+  posterCamera,
   clip,
   onStop,
   onExpand,
 }: {
   name: string;
   camera: Camera;
+  posterCamera: Camera;
   clip: Clip;
   onStop: () => void;
   onExpand: (button: HTMLButtonElement) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [timeline, setTimeline] = useState<ClipTimeline | null>(null);
+  const timelineRef = useRef<ClipTimeline | null>(null);
   const [index, setIndex] = useState(0);
   const [ready, setReady] = useState(false);
+  const [framePainted, setFramePainted] = useState(false);
   const [failed, setFailed] = useState(false);
+  const posterFile = posterCamera.thumbnail?.file ?? posterCamera.image.file;
 
   useEffect(() => {
     let cancelled = false;
-    import("@/lib/closed-snow")
-      .then(({ loadTimeline }) => loadTimeline(clip.timeline.file))
+    timelineRef.current = null;
+    loadTimeline(clip.timeline.file)
       .then((data) => {
-        if (!cancelled) setTimeline(data);
+        if (!cancelled) {
+          timelineRef.current = data;
+          setTimeline(data);
+        }
       })
       .catch(() => {
-        if (!cancelled) setTimeline(null);
+        if (!cancelled) {
+          timelineRef.current = null;
+          setTimeline(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -170,29 +183,43 @@ function InlineCardClip({
 
   useEffect(() => {
     const player = video.current;
-    if (!player || !ready || failed) return;
+    if (!player || failed) return;
+    if (player.readyState >= 2) {
+      setReady(true);
+    }
     let callback = 0;
-    if (timeline) {
+    const hasRvfc = typeof player.requestVideoFrameCallback === "function";
+    if (hasRvfc) {
       const update = (_now: number, metadata: VideoFrameCallbackMetadata) => {
-        setIndex(
-          Math.min(
-            timeline.frames.length - 1,
-            Math.floor(metadata.mediaTime * timeline.fps + 0.0001),
-          ),
-        );
+        setFramePainted(true);
+        const activeTimeline = timelineRef.current;
+        if (activeTimeline) {
+          setIndex(
+            Math.min(
+              activeTimeline.frames.length - 1,
+              Math.floor(metadata.mediaTime * activeTimeline.fps + 0.0001),
+            ),
+          );
+        }
         callback = player.requestVideoFrameCallback(update);
       };
       callback = player.requestVideoFrameCallback(update);
     }
-    void player.play().catch(() => undefined);
+    if (ready || player.readyState >= 2) {
+      void player.play().catch(() => undefined);
+    }
     return () => {
-      if (callback) player.cancelVideoFrameCallback(callback);
+      if (callback && hasRvfc) player.cancelVideoFrameCallback(callback);
       player.pause();
     };
-  }, [timeline, ready, failed]);
+  }, [ready, failed]);
 
   const frame = timeline?.frames[index];
-  const frameTime = frame ? clockTime(frame.capturedAt) : "Playing…";
+  const frameTime = !framePainted
+    ? "Loading…"
+    : frame
+      ? clockTime(frame.capturedAt)
+      : "Playing…";
 
   return (
     <div className={styles.media}>
@@ -203,17 +230,37 @@ function InlineCardClip({
           </p>
         ) : (
           <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={styles.inlinePoster}
+              crossOrigin="anonymous"
+              src={assetUrl(posterFile)}
+              alt=""
+              aria-hidden="true"
+            />
             <video
               ref={video}
               className={styles.inlineVideo}
-              src={`${assetUrl(clip.asset.file)}?timeline=${clip.timeline.file}`}
-              poster={assetUrl(camera.image.file)}
+              data-ready={framePainted ? "true" : undefined}
+              src={assetUrl(clip.asset.file)}
+              preload="auto"
               muted
               loop
               playsInline
               autoPlay
               aria-label={`${name} timelapse`}
-              onLoadedData={() => setReady(true)}
+              onLoadedData={() => {
+                setReady(true);
+                if (typeof video.current?.requestVideoFrameCallback !== "function") {
+                  setFramePainted(true);
+                }
+              }}
+              onPlaying={() => {
+                setReady(true);
+                if (typeof video.current?.requestVideoFrameCallback !== "function") {
+                  setFramePainted(true);
+                }
+              }}
               onError={() => setFailed(true)}
               onClick={() => onStop()}
             />
@@ -221,6 +268,7 @@ function InlineCardClip({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 className={styles.inlineGuide}
+                crossOrigin="anonymous"
                 src={assetUrl(camera.overlay.file)}
                 alt=""
                 aria-hidden="true"
@@ -264,6 +312,7 @@ function StakeMedia({
   activeMode,
   playingClip,
   priority = false,
+  eagerLoad = false,
   showHoldHint = false,
   onSelectMode,
   onPlayClip,
@@ -279,6 +328,7 @@ function StakeMedia({
   activeMode: CameraMode;
   playingClip: Clip["kind"] | undefined;
   priority?: boolean;
+  eagerLoad?: boolean;
   showHoldHint?: boolean;
   onSelectMode: (next: CameraMode) => void;
   onPlayClip: (kind: Clip["kind"]) => void;
@@ -302,6 +352,7 @@ function StakeMedia({
       <InlineCardClip
         name={name}
         camera={playing.source}
+        posterCamera={activeView?.camera ?? playing.source}
         clip={playing.clip}
         onStop={onStopClip}
         onExpand={(button) =>
@@ -338,7 +389,8 @@ function StakeMedia({
     <div className={styles.media}>
       <StakePhoto
         frame={activeView.camera}
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || eagerLoad ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "low"}
         preferThumbnail
         reference={activeView.camera.clearedReference}
         className={styles.stake}
@@ -408,6 +460,9 @@ function StakeMedia({
             type="button"
             className={`${styles.clipPill} ${styles.clipBottomRight}`}
             aria-label={`Play ${name} timelapse`}
+            onPointerEnter={() => preloadClip(primaryClip)}
+            onTouchStart={() => preloadClip(primaryClip)}
+            onFocus={() => preloadClip(primaryClip)}
             onClick={() => {
               recordAction("clip_play", `${resortId}:${primaryClip.kind}`);
               onPlayClip(primaryClip.kind);
@@ -845,6 +900,7 @@ function ResortCard({
   activeMode,
   playingClip,
   priority = false,
+  eagerLoad = false,
   showHoldHint = false,
   onSelectMode,
   onPlayClip,
@@ -873,6 +929,7 @@ function ResortCard({
   activeMode: CameraMode;
   playingClip: Clip["kind"] | undefined;
   priority?: boolean;
+  eagerLoad?: boolean;
   showHoldHint?: boolean;
   onSelectMode: (next: CameraMode) => void;
   onPlayClip: (kind: Clip["kind"]) => void;
@@ -959,6 +1016,7 @@ function ResortCard({
         activeMode={activeMode}
         playingClip={playingClip}
         priority={priority}
+        eagerLoad={eagerLoad}
         showHoldHint={showHoldHint}
         onSelectMode={onSelectMode}
         onPlayClip={onPlayClip}
@@ -1207,6 +1265,8 @@ export function ResortCards({
     fromDetails?: boolean;
   } | null>(null);
   const [playback, setPlayback] = useState<InlinePlayback | null>(null);
+  const [warmOffscreen, setWarmOffscreen] = useState(false);
+  const warmedImages = useRef(new Set<string>());
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const timelineNodes = useRef(new Map<string, HTMLDivElement>());
   const sharedScrollLeft = useRef(0);
@@ -1215,7 +1275,21 @@ export function ResortCards({
   const releaseTimer = useRef<number | null>(null);
 
   useEffect(() => {
+    const activate = () => setWarmOffscreen(true);
+    const events: Array<keyof WindowEventMap> = [
+      "scroll",
+      "touchstart",
+      "pointermove",
+      "wheel",
+      "keydown",
+    ];
+    for (const name of events) {
+      window.addEventListener(name, activate, { passive: true, once: true });
+    }
     return () => {
+      for (const name of events) {
+        window.removeEventListener(name, activate);
+      }
       if (releaseTimer.current !== null) window.clearTimeout(releaseTimer.current);
     };
   }, []);
@@ -1363,6 +1437,34 @@ export function ResortCards({
     return true;
   });
   const todayDate = denverDateString(now);
+
+  useEffect(() => {
+    if (!warmOffscreen) return;
+    const files: string[] = [];
+    for (const resort of conditions.entries) {
+      const morningCamera = leadView(resort, morning)?.camera;
+      const nowCamera = currentView(resort.resortId, current)?.camera;
+      const chosen = overrides[resort.resortId] ?? mode;
+      const active =
+        chosen === "now" && nowCamera
+          ? nowCamera
+          : (morningCamera ?? nowCamera);
+      if (!active) continue;
+      files.push(active.thumbnail?.file ?? active.image.file);
+      if (active.overlay?.file) files.push(active.overlay.file);
+    }
+    for (const file of files) {
+      if (warmedImages.current.has(file)) continue;
+      warmedImages.current.add(file);
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.src = assetUrl(file);
+      if (typeof img.decode === "function") {
+        void img.decode().catch(() => undefined);
+      }
+    }
+  }, [warmOffscreen, conditions.entries, morning, current, mode, overrides]);
   const forecastScale = Math.max(
     3,
     Math.ceil(
@@ -1449,6 +1551,7 @@ export function ResortCards({
                   activeMode={activeMode}
                   playingClip={playback?.resortId === resort.resortId ? playback.kind : undefined}
                   priority={index === 0}
+                  eagerLoad={warmOffscreen}
                   showHoldHint={showHoldHint}
                   onSelectMode={(next) => {
                     setPlayback((prev) => (prev?.resortId === resort.resortId ? null : prev));

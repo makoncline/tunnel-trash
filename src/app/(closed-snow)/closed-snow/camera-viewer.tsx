@@ -2,7 +2,7 @@
 
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { isSameCapture } from "@/lib/closed-snow-display";
-import type { Camera, Clip } from "@/lib/closed-snow";
+import { preloadClip, type Camera, type Clip } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import { clipNames, listCameraClips } from "@/lib/closed-snow-cameras";
 import type { CameraMode, Preferences } from "@/lib/closed-snow-preferences";
@@ -235,6 +235,9 @@ export function CameraViewer({
                   key={clip.kind}
                   className={styles.clipChoice}
                   aria-pressed={media === clip.kind}
+                  onPointerEnter={() => preloadClip(clip)}
+                  onTouchStart={() => preloadClip(clip)}
+                  onFocus={() => preloadClip(clip)}
                   onClick={() => {
                     if (media !== clip.kind) {
                       recordAction("clip_play", `${resortId}:${clip.kind}`);
