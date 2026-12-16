@@ -167,7 +167,7 @@ async function fetchPoint(
     const response = await request(
       `${NWS_ORIGIN}/gridpoints/${grid}/forecast/hourly`,
       {
-        next: { revalidate: 900 },
+        cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(5000),
         headers: {

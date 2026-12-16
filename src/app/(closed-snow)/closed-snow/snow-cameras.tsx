@@ -156,7 +156,8 @@ export function SnowCameras({
   const [linkedResortId, setLinkedResortId] = useState<string | null>(null);
   const scrolledToLinkedResort = useRef(false);
   const [browserTime, setBrowserTime] = useState<number | null>(null);
-  const checkedAt = browserTime ?? Math.max(asOf, conditions.checkedAt);
+  const briefAt = brief ? Date.parse(brief.generatedAt) || 0 : 0;
+  const checkedAt = browserTime ?? Math.max(asOf, conditions.checkedAt, briefAt);
   const lastFeedCheck = useRef(Math.min(asOf, morning.checkedAt, conditions.checkedAt));
   const nextWeatherCheck = useRef(0);
   const lastVersionCheckRef = useRef(0);
@@ -756,7 +757,7 @@ export function SnowCameras({
       {focusResort ? (
         <header className={styles.focusHeader}>
           <div className={styles.focusTopRow}>
-            <Link href="/closed-snow" className={styles.focusBack}>
+            <Link href="/closed-snow" prefetch={false} className={styles.focusBack}>
               ← All 11 Colorado stakes
             </Link>
             <div className={styles.toolbarMeta}>

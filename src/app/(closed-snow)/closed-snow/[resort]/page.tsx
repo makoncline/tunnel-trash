@@ -15,7 +15,7 @@ import {
 import { currentBuildId } from "@/lib/closed-snow-version";
 import { SnowCameras } from "../snow-cameras";
 
-export const revalidate = 21600;
+export const revalidate = 86400;
 
 export const viewport: Viewport = {
   themeColor: "#111516",
