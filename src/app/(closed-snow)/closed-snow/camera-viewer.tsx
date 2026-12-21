@@ -212,11 +212,12 @@ export function CameraViewer({
               <button
                 type="button"
                 aria-pressed={clear}
-                onClick={() =>
+                onClick={() => {
+                  recordAction("camera_control", `${resortId}:${clear ? "clear_off" : "clear_on"}`);
                   setMedia(
                     clear ? (usableMorning ? "morning" : "now") : "clear",
-                  )
-                }
+                  );
+                }}
               >
                 Clear stake
               </button>

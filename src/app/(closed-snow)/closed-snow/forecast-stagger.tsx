@@ -1,5 +1,7 @@
 "use client";
 
+import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
@@ -219,12 +221,14 @@ function NestedDayBars({
 }
 
 export function ForecastStagger({
+  recordAction,
   resort,
   forecast,
   morningCamera,
   now,
 }: {
   resort: ResortConditions;
+  recordAction?: RecordAnalyticsAction;
   forecast: ResortForecast | null;
   morningCamera?: Camera;
   now: number;
@@ -691,11 +695,12 @@ export function ForecastStagger({
                     style={{ gridColumn: col.colIndex, gridRow: hitSpan }}
                     aria-pressed={isSelected}
                     aria-label={`Inspect ${col.shortLabel}`}
-                    onClick={() =>
+                    onClick={() => {
+                      recordAction?.("forecast_interact", `day:${col.date}`);
                       setSelectedDate((prev) =>
                         prev === col.date ? null : col.date,
-                      )
-                    }
+                      );
+                    }}
                   />
                 );
               })}
@@ -709,7 +714,10 @@ export function ForecastStagger({
               type="button"
               className={styles.historyToggle}
               aria-expanded={expanded}
-              onClick={() => setExpanded((open) => !open)}
+              onClick={() => {
+                recordAction?.("forecast_interact", expanded ? "history:close" : "history:open");
+                setExpanded((open) => !open);
+              }}
             >
               {expanded ? (
                 <ChevronUp size={14} aria-hidden="true" />

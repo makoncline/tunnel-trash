@@ -388,3 +388,74 @@ test("string beacon and keepalive fallback use the same event contract", (t) => 
   assert.equal(beacons.length, 3);
   assert.equal(requests.length, 3);
 });
+
+test("tracker accepts shop and resort paths and rejects private or invalid paths", () => {
+  for (const path of ["/", "/closed-snow/vail"]) {
+    assert.equal(track({ path }).events[0].path, path);
+  }
+  for (const path of [undefined, "", "vail", "/VAIL", "/?email=private", "/#private", "/" + "a".repeat(64)]) {
+    assert.equal(track({ path }).events[0].path, "/closed-snow");
+  }
+});
+
+test("resort sessions keep only allowed actions and safe targets", (t) => {
+  const { window } = browser(t);
+  window.location.pathname = "/closed-snow/vail";
+  const events = [];
+  const tracker = createBrowserAnalyticsTracker(CLOSED_SNOW_ORIGIN, firstSeenDate, (event) => {
+    events.push(event);
+  });
+  const stop = tracker.start();
+  const actions = [
+    ["resort_open", "vail"],
+    ["support_view", "footer"],
+    ["shirt_click", "image"],
+    ["tip_click", "apple-pay"],
+    ["install_click", "installed"],
+    ["resort_link_click", "sibling:vail"],
+    ["forecast_interact", "day:2026-12-21"],
+    ["road_alert_click", "banner:cotrip"],
+    ["drive_menu_open", "vail"],
+    ["camera_control", "vail:clear_on"],
+    ["external_link_click", "vail:report"],
+    ["feedback_open", "fab"],
+    ["feedback_submit", "feature"],
+  ];
+  for (const [kind, target] of actions) tracker.record(kind, target);
+  tracker.record("unknown", "vail");
+  tracker.record("feedback_submit", "private@example.com");
+  stop();
+  assert.deepEqual(events.map((event) => event.path), ["/closed-snow/vail", "/closed-snow/vail"]);
+  assert.deepEqual(events[1].actions, [
+    ...actions.map(([kind, target]) => ({ kind, target })),
+    { kind: "feedback_submit" },
+  ]);
+});
+
+test("checkout flushes the shop funnel once before pagehide", (t) => {
+  const events = [];
+  const { window } = browser(t, {
+    navigator: {
+      sendBeacon(url, body) {
+        events.push(JSON.parse(body));
+        return true;
+      },
+    },
+  });
+  window.location.pathname = "/";
+  const tracker = createBrowserAnalyticsTracker(CLOSED_SNOW_ORIGIN, firstSeenDate);
+  const stop = tracker.start();
+  tracker.record("shirt_click", "size:XXL");
+  tracker.record("shirt_click", "checkout:2XL");
+  tracker.flush();
+  assert.equal(events.length, 2);
+  assert.equal(events[0].path, "/");
+  assert.equal(events[1].path, "/");
+  assert.deepEqual(events[1].actions, [
+    { kind: "shirt_click", target: "size:XXL" },
+    { kind: "shirt_click", target: "checkout:2XL" },
+  ]);
+  window.dispatchEvent(new Event("pagehide"));
+  stop();
+  assert.equal(events.length, 2);
+});

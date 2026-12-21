@@ -1,5 +1,7 @@
 "use client";
 
+import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
+
 import { AlertTriangle, ChevronRight, ExternalLink } from "lucide-react";
 import { isMajorRoadAlert } from "@/lib/closed-snow-road-display";
 import type { RoadAlert, RoadsFeed } from "@/lib/closed-snow-roads";
@@ -38,7 +40,10 @@ function summarizeHeadline(alerts: RoadAlert[]): string {
   return parts.join(" · ");
 }
 
-export function RoadBanner({ roads }: { roads: RoadsFeed | null }) {
+export function RoadBanner({ roads, recordAction }: {
+  roads: RoadsFeed | null;
+  recordAction?: RecordAnalyticsAction;
+}) {
   const alerts = (roads?.corridorAlerts ?? []).filter(isMajorRoadAlert);
   if (!alerts.length) return null;
 
@@ -47,6 +52,9 @@ export function RoadBanner({ roads }: { roads: RoadsFeed | null }) {
 
   return (
     <details
+      onToggle={(event) =>
+        recordAction?.("road_alert_click", event.currentTarget.open ? "banner:open" : "banner:close")
+      }
       className={`${styles.roadBanner}${hasClosure ? ` ${styles.roadBannerSevere}` : ""}`}
     >
       <summary className={styles.roadBannerSummary}>
@@ -81,7 +89,7 @@ export function RoadBanner({ roads }: { roads: RoadsFeed | null }) {
         ))}
       </ul>
       <div className={styles.roadBannerFooter}>
-        <a href="https://maps.cotrip.org/" target="_blank" rel="noreferrer">
+        <a onClick={() => recordAction?.("road_alert_click", "banner:cotrip")} href="https://maps.cotrip.org/" target="_blank" rel="noreferrer">
           Open COtrip map <ExternalLink size={11} aria-hidden="true" />
         </a>
       </div>

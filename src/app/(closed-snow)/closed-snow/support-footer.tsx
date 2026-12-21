@@ -1,7 +1,9 @@
 "use client";
 
+import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
+
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CreditCard } from "lucide-react";
@@ -70,7 +72,27 @@ const TIP_PLATFORMS = [
   { id: "x", label: "Tip on X (@makon___)", title: "X · @makon___", href: X_SUPPORT_URL, icon: <XIcon /> },
 ] as const;
 
-export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
+export function SupportFooter({
+  shirtPrice,
+  recordAction,
+}: {
+  shirtPrice: string;
+  recordAction?: RecordAnalyticsAction;
+}) {
+  const card = useRef<HTMLElement>(null);
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (!recordAction || viewed.current || !card.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (viewed.current || !entries.some((entry) => entry.intersectionRatio >= 0.25)) return;
+      viewed.current = true;
+      observer.disconnect();
+      recordAction("support_view", "footer");
+    }, { threshold: 0.25 });
+    observer.observe(card.current);
+    return () => observer.disconnect();
+  }, [recordAction]);
+
   const [showInstall, setShowInstall] = useState(false);
   const [request, setRequest] = useState(0);
   const [nativePrompt, setNativePrompt] = useState<Event | null>(null);
@@ -88,6 +110,7 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
       setNativePrompt(event);
     };
     const onInstalled = () => {
+      recordAction?.("install_click", "installed");
       skipAutoOffer();
       setRequest(0);
       setNativePrompt(null);
@@ -103,6 +126,7 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
         const force = new URLSearchParams(location.search).get("install_hint") === "1";
         if (force || isRepeatMobileVisit()) {
           if (!force) skipAutoOffer();
+          recordAction?.("install_click", "auto");
           openInstall();
         }
       });
@@ -114,11 +138,11 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
       window.removeEventListener("beforeinstallprompt", capturePrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, [openInstall]);
+  }, [openInstall, recordAction]);
 
   return (
-    <aside className={styles.supportCard} aria-label="Support Closed Snow">
-      <Link href="/" className={styles.supportMedia}>
+    <aside ref={card} className={styles.supportCard} aria-label="Support Closed Snow">
+      <Link href="/" className={styles.supportMedia} onClick={() => recordAction?.("shirt_click", "image")}>
         <Image
           src="/assets/back_large.png"
           alt="Tunnel Trash Eisenhower Tee"
@@ -135,14 +159,17 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
         </p>
       </div>
       <div className={styles.supportActions}>
-        <Link href="/" className={styles.supportPrimary}>
+        <Link href="/" className={styles.supportPrimary} onClick={() => recordAction?.("shirt_click", "button")}>
           Eisenhower Tee · ${shirtPrice}
         </Link>
         <button
           type="button"
           className={`${styles.supportSecondary} ${styles.installButton}`}
           data-ready={showInstall}
-          onClick={openInstall}
+          onClick={() => {
+            recordAction?.("install_click", "button");
+            openInstall();
+          }}
         >
           Install app
         </button>
@@ -154,6 +181,7 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
             <a
               key={platform.id}
               href={platform.href}
+              onClick={() => recordAction?.("tip_click", platform.id)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={platform.label}
@@ -183,6 +211,7 @@ export function SupportFooter({ shirtPrice }: { shirtPrice: string }) {
           <Link
             key={resort.id}
             href={`/closed-snow/${resort.id}`}
+            onClick={() => recordAction?.("resort_link_click", `footer:${resort.id}`)}
             prefetch={false}
             className={styles.resortDirectoryLink}
           >

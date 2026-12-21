@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { MessageSquarePlus } from "lucide-react";
-import { readAnalyticsVisitorId } from "@/lib/closed-snow-analytics";
+import { readAnalyticsVisitorId, type RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import { CLOSED_SNOW_ORIGIN } from "@/lib/closed-snow-display";
 import styles from "./snow.module.css";
 
@@ -27,7 +27,9 @@ type FeedbackKind = (typeof kinds)[number]["value"];
 
 export function FeedbackForm({
   context,
+  recordAction,
 }: {
+  recordAction?: RecordAnalyticsAction;
   context?: { mode: string; filters: string };
 }) {
   const [open, setOpen] = useState(false);
@@ -73,7 +75,8 @@ export function FeedbackForm({
           ...(visitorId ? { visitorId } : {}),
         }),
       });
-      if (response.status === 201) {
+      if (response.ok) {
+        recordAction?.("feedback_submit", kind);
         setMessage("");
         setEmail("");
         setStatus({ text: "Thanks. Your note is saved.", tone: "ok" });
@@ -117,6 +120,7 @@ export function FeedbackForm({
         aria-label="Send feedback"
         title="Send feedback"
         onClick={() => {
+          recordAction?.("feedback_open", "fab");
           setStatus(null);
           setOpen(true);
         }}

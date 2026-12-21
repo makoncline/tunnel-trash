@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createBrowserAnalyticsTracker } from "@/lib/closed-snow-analytics";
+import { CLOSED_SNOW_ORIGIN, denverDateString } from "@/lib/closed-snow-display";
+import { useEffect, useRef, useState } from "react";
 import BuyButton from "@/components/BuyButton";
 
 const sizeLabels = { S: "S", M: "M", L: "L", XL: "XL", XXL: "2XL" } as const;
@@ -20,6 +22,15 @@ export default function SizeSelector({
 }: SizeSelectorProps) {
   const [selectedSize, setSelectedSize] = useState<SizeKey | null>(null);
   const [sizeError, setSizeError] = useState(false);
+  const analytics = useRef<ReturnType<typeof createBrowserAnalyticsTracker>>(null);
+  useEffect(() => {
+    analytics.current ??= createBrowserAnalyticsTracker(
+      CLOSED_SNOW_ORIGIN,
+      denverDateString(Date.now()),
+    );
+    return analytics.current?.start();
+  }, []);
+
   const sizeGroup = useRef<HTMLDivElement>(null);
 
   return (
@@ -44,6 +55,7 @@ export default function SizeSelector({
               key={size}
               type="button"
               onClick={() => {
+                analytics.current?.record("shirt_click", `size:${size}`);
                 setSelectedSize(size);
                 setSizeError(false);
               }}
@@ -79,6 +91,10 @@ export default function SizeSelector({
           paymentLink={paymentLink}
           size={selectedSize ? sizeLabels[selectedSize] : null}
           price={price}
+          onCheckout={(size) => {
+            analytics.current?.record("shirt_click", `checkout:${size}`);
+            analytics.current?.flush();
+          }}
           onMissingSize={() => {
             setSizeError(true);
             const group = sizeGroup.current;

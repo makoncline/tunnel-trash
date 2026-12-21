@@ -46,7 +46,13 @@ export function DriveMenu({
 }) {
   const focusOnMount = useRef(focusFirstItem);
   return (
-    <Menu.Root modal={false} defaultOpen>
+    <Menu.Root
+      modal={false}
+      defaultOpen
+      onOpenChange={(open) => {
+        if (open) recordAction("drive_menu_open", resortId);
+      }}
+    >
       <Menu.Trigger asChild>{trigger}</Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
