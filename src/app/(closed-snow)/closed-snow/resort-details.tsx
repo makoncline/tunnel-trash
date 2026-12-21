@@ -60,9 +60,13 @@ function Note({
     </p>
   );
 }
-function Source({ href, children }: { href: string; children: ReactNode }) {
+function Source({ href, children, onClick }: {
+  href: string;
+  children: ReactNode;
+  onClick: () => void;
+}) {
   return (
-    <a href={href} target="_blank" rel="noreferrer">
+    <a href={href} onClick={onClick} target="_blank" rel="noreferrer">
       {children}
     </a>
   );
@@ -257,11 +261,11 @@ function MoreDetails({
   return (
     <>
       <nav className={styles.actions} aria-label={`${resort.name} links`}>
-        <a href={resort.reportUrl} target="_blank" rel="noreferrer">
+        <a href={resort.reportUrl} onClick={() => recordAction("external_link_click", `${resort.resortId}:report`)} target="_blank" rel="noreferrer">
           Snow report ↗
         </a>
         {statusUrl !== resort.reportUrl && (
-          <a href={statusUrl} target="_blank" rel="noreferrer">
+          <a href={statusUrl} onClick={() => recordAction("external_link_click", `${resort.resortId}:status`)} target="_blank" rel="noreferrer">
             Lifts & trails ↗
           </a>
         )}
@@ -324,6 +328,7 @@ function MoreDetails({
       {forecast && forecast.runs.length > 0 && (
         <section className={styles.section} aria-label="Snow forecast">
           <ForecastStagger
+            recordAction={recordAction}
             resort={resort}
             forecast={forecast}
             morningCamera={morningCamera}
@@ -492,7 +497,7 @@ function MoreDetails({
         </Note>
         <Note>{snowpack.context.caveat}</Note>
         <Note>
-          <Source href={snowpack.sourceUrl}>NRCS station ↗</Source>
+          <Source href={snowpack.sourceUrl} onClick={() => recordAction("external_link_click", `${resort.resortId}:snotel`)}>NRCS station ↗</Source>
           {" · "}
           {{
             open: "Open for season",
@@ -500,7 +505,7 @@ function MoreDetails({
             closed: "Season closed",
           }[resort.season.status] ?? "Season status unknown"}
           {" · "}
-          <Source href={resort.season.source}>Season source ↗</Source>
+          <Source href={resort.season.source} onClick={() => recordAction("external_link_click", `${resort.resortId}:season`)}>Season source ↗</Source>
         </Note>
       </details>
     </>
@@ -508,6 +513,7 @@ function MoreDetails({
 }
 
 function DayDetails({
+  recordAction,
   resort,
   day,
   morningCamera,
@@ -515,6 +521,7 @@ function DayDetails({
   now,
   onBack,
 }: {
+  recordAction: RecordAnalyticsAction;
   resort: ResortConditions;
   day: Day;
   morningCamera?: Camera;
@@ -548,7 +555,7 @@ function DayDetails({
         {archive && (
           <>
             {" "}
-            · <Source href={archive.url}>{archive.name} ↗</Source>
+            · <Source href={archive.url} onClick={() => recordAction("external_link_click", `${resort.resortId}:archive`)}>{archive.name} ↗</Source>
           </>
         )}
       </Note>
@@ -621,6 +628,7 @@ export function ResortDetails({
       <div className={viewer.viewerBody}>
         {day ? (
           <DayDetails
+            recordAction={recordAction}
             key={resort.resortId}
             resort={resort}
             day={day}

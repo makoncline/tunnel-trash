@@ -5,6 +5,7 @@ interface BuyButtonProps {
   paymentLink: string;
   size: string | null;
   price: string;
+  onCheckout: (size: string) => void;
   onMissingSize: () => void;
 }
 
@@ -12,6 +13,7 @@ export default function BuyButton({
   paymentLink,
   size,
   price,
+  onCheckout,
   onMissingSize,
 }: BuyButtonProps) {
   const href = checkoutUrl(paymentLink, size);
@@ -21,7 +23,7 @@ export default function BuyButton({
     <>
       {href && size ? (
         <Button size="lg" className="w-full" asChild>
-          <a href={href}>{label}</a>
+          <a href={href} onClick={() => onCheckout(size)}>{label}</a>
         </Button>
       ) : (
         <Button

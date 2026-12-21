@@ -538,17 +538,22 @@ function StakeWeather({
     .filter(Boolean)
     .join(" · ");
 
+  function openDriveMenu(activation: "keyboard" | "pointer") {
+    recordAction("drive_menu_open", resortId);
+    setMenuActivation(activation);
+  }
+
   const trigger = (
     <button
       ref={triggerRef}
       type="button"
       className={pillClass}
       aria-haspopup="menu"
-      onClick={menuActivation ? undefined : (event) => setMenuActivation(event.detail ? "pointer" : "keyboard")}
+      onClick={menuActivation ? undefined : (event) => openDriveMenu(event.detail ? "pointer" : "keyboard")}
       onKeyDown={menuActivation ? undefined : (event) => {
         if (event.key === "ArrowDown") {
           event.preventDefault();
-          setMenuActivation("keyboard");
+          openDriveMenu("keyboard");
         }
       }}
       aria-label={
@@ -1042,6 +1047,7 @@ function ResortCard({
         <div className={styles.headerRight}>
           <a
             href={statusPageUrl(resort)}
+            onClick={() => recordAction("external_link_click", `${resort.resortId}:status`)}
             target="_blank"
             rel="noreferrer"
             className={`${styles.status} ${styles[status]}`}
@@ -1499,7 +1505,7 @@ export function ResortCards({
     day: Day | null,
     button: HTMLButtonElement,
   ) => {
-    if (day) recordAction("day_open", resort.resortId);
+    recordAction(day ? "day_open" : "resort_open", resort.resortId);
     returnFocus.current = button;
     setDialog({ resortId: resort.resortId, date: day?.date ?? null });
   };

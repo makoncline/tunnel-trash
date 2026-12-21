@@ -1,6 +1,7 @@
 const visitorKey = "closed-snow:visitor:v1";
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const date = /^\d{4}-\d{2}-\d{2}$/;
+const pathPattern = /^\/[a-z0-9/_-]{0,63}$/;
 const targetPattern = /^[a-z0-9:_-]{1,48}$/i;
 
 const actionKinds = [
@@ -12,6 +13,19 @@ const actionKinds = [
   "sort_change",
   "mode_switch",
   "refresh_click",
+  "resort_open",
+  "support_view",
+  "shirt_click",
+  "tip_click",
+  "install_click",
+  "resort_link_click",
+  "forecast_interact",
+  "road_alert_click",
+  "drive_menu_open",
+  "camera_control",
+  "external_link_click",
+  "feedback_open",
+  "feedback_submit",
 ] as const;
 type ActionKind = (typeof actionKinds)[number];
 type Action = { kind: ActionKind; target?: string };
@@ -22,7 +36,7 @@ type DisplayMode = "browser" | "pwa";
 type Visit = {
   visitorId: string;
   sessionId: string;
-  path: "/closed-snow";
+  path: string;
   returning: boolean;
   viewport: "mobile" | "desktop";
   displayMode: DisplayMode;
@@ -35,6 +49,7 @@ type AnalyticsEvent = Visit &
   );
 type Send = (event: AnalyticsEvent) => void | Promise<void>;
 type TrackerOptions = {
+  path?: string;
   storage: () => Pick<Storage, "getItem" | "setItem">;
   firstSeenDate: string;
   randomUUID: () => string;
@@ -112,7 +127,7 @@ export function createAnalyticsTracker(options: TrackerOptions) {
   const visit: Visit = {
     ...identifyVisitor(options),
     sessionId: options.randomUUID(),
-    path: "/closed-snow",
+    path: options.path && pathPattern.test(options.path) ? options.path : "/closed-snow",
     viewport: options.viewportWidth < 768 ? "mobile" : "desktop",
     displayMode: options.displayMode ?? "browser",
     ...(referrer && { referrerHost: referrer }),
@@ -205,11 +220,16 @@ export function createBrowserAnalyticsTracker(
     displayMode: standalone ? "pwa" : "browser",
     referrer: document.referrer,
     hostname: window.location.hostname,
+    path: window.location.pathname,
     send: send ?? ((event) => postEvent(`${origin}/v1/events`, event)),
   });
 
   return {
     record: tracker.record,
+    flush() {
+      tracker.flush();
+      if (document.visibilityState === "visible") tracker.startVisible();
+    },
     start() {
       function onVisibilityChange() {
         if (document.visibilityState === "visible") tracker.startVisible();

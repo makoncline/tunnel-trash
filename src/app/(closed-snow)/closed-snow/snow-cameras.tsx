@@ -571,9 +571,9 @@ export function SnowCameras({
     return () => clearTimeout(timer);
   }, [checkedAt, reportBuiltAt, reportsAvailable]);
 
-  const recordAction: RecordAnalyticsAction = (kind, target) => {
+  const recordAction = useCallback<RecordAnalyticsAction>((kind, target) => {
     analytics.current?.record(kind, target);
-  };
+  }, []);
 
   function savePreferences(update: Partial<Preferences>) {
     savedPreferences.current = { ...savedPreferences.current, ...update };
@@ -757,7 +757,7 @@ export function SnowCameras({
       {focusResort ? (
         <header className={styles.focusHeader}>
           <div className={styles.focusTopRow}>
-            <Link href="/closed-snow" prefetch={false} className={styles.focusBack}>
+            <Link href="/closed-snow" prefetch={false} className={styles.focusBack} onClick={() => recordAction("resort_link_click", "back:index")}>
               ← All 11 Colorado stakes
             </Link>
             <div className={styles.toolbarMeta}>
@@ -858,7 +858,7 @@ export function SnowCameras({
             />
           );
         })()}
-      {!focusResort && <RoadBanner roads={latestRoads} />}
+      {!focusResort && <RoadBanner recordAction={recordAction} roads={latestRoads} />}
       {!focusResort && reportsAvailable && (
         <div className={styles.filterBar} role="region" aria-label="Filter resorts">
           <div className={styles.filterGroup} role="group" aria-label="Pass">
@@ -990,6 +990,7 @@ export function SnowCameras({
             {focusedCondition?.reportUrl && (
               <a
                 href={focusedCondition.reportUrl}
+                onClick={() => recordAction("external_link_click", `${focusResort.id}:report`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.focusExtLink}
@@ -1000,6 +1001,7 @@ export function SnowCameras({
             {focusedCondition?.snowpack.data.sourceUrl && (
               <a
                 href={focusedCondition.snowpack.data.sourceUrl}
+                onClick={() => recordAction("external_link_click", `${focusResort.id}:snotel`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.focusExtLink}
@@ -1013,6 +1015,7 @@ export function SnowCameras({
               <Link
                 key={item.id}
                 href={`/closed-snow/${item.id}`}
+                onClick={() => recordAction("resort_link_click", `sibling:${item.id}`)}
                 prefetch={false}
                 className={styles.resortDirectoryLink}
               >
@@ -1022,7 +1025,7 @@ export function SnowCameras({
           </nav>
         </section>
       )}
-      <SupportFooter shirtPrice={shirtPrice} />
+      <SupportFooter recordAction={recordAction} shirtPrice={shirtPrice} />
       {(() => {
         const activeForecast = currentForecast(latestForecast, checkedAt)
           ? latestForecast
@@ -1035,7 +1038,7 @@ export function SnowCameras({
           null;
         return attribution ? <p className={styles.pageCredit}>{attribution}</p> : null;
       })()}
-      <FeedbackForm context={{ mode, filters: filterSummary }} />
+      <FeedbackForm recordAction={recordAction} context={{ mode, filters: filterSummary }} />
       {!focusResort && hasDistinctNow && (
         <nav className={styles.dock} aria-label="All stake cameras">
           <div className={styles.dockGroup} role="group" aria-label="Camera time view">
