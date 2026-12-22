@@ -396,7 +396,10 @@ export function SnowCameras({
     if (cleaned.nextUrl) {
       window.history.replaceState(null, "", cleaned.nextUrl);
     }
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+    const isProdOrigin =
+      window.location.hostname === "www.tunnel-trash.com" ||
+      window.location.hostname === "tunnel-trash.com";
+    if (process.env.NODE_ENV === "production" && isProdOrigin && "serviceWorker" in navigator) {
       void navigator.serviceWorker
         .register("/closed-snow-sw.js", { scope: "/closed-snow" })
         .catch(() => undefined);
