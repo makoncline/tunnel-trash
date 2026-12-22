@@ -147,7 +147,6 @@
 .pageCredit{margin:12px 4px 0;font-size:11px;line-height:1.4;color:var(--muted);opacity:.65}
 .filterBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 .filterGroup{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
-.filterDivider{width:1px;height:16px;background:var(--line);flex:none}
 .filterOption{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .filterOption:hover{color:var(--foreground);background:var(--line)}
 .filterOption[aria-pressed="true"]{background:var(--foreground);color:var(--background)}
@@ -331,15 +330,14 @@
 .page[data-polished] .modelRegionSnowLead{color:var(--accent)}
 .page[data-polished] .modelDetail{font-size:12.5px}
 .page[data-polished] .filterBar{gap:7px;margin:0 0 12px;display:flex;align-items:center}
-.page[data-polished] .filterGroup{flex:1;min-width:0;max-width:368px;gap:2px;padding:3px;border-radius:11px;background:#1d2730;border-color:#2b3944}
-.page[data-polished] .filterOption{border-radius:7px;flex:1 1 0;min-height:33px;padding:0 5px;font-weight:600;font-size:13px}
-.page[data-polished] .filterDivider{display:none}
+.page[data-polished] .filterGroup{flex:1;min-width:min(100%,228px);max-width:276px;gap:2px;padding:3px;border-radius:11px;background:#1d2730;border-color:#2b3944}
+.page[data-polished] .filterOption{border-radius:7px;flex:1 1 0;min-height:32px;padding:0 5px;font-weight:600;font-size:13px}
 .page[data-polished] .filterOption[aria-pressed=true]{color:#142433;background:var(--paper);font-weight:700}
-.page[data-polished] .sortSelect,.page[data-polished] .filterChip{font-size:12.5px;font-weight:530;color:#dce6eb;background:#182129;min-height:36px;line-height:1.2;border-radius:10px;border:1px solid #34434f;letter-spacing:-.01em}
+.page[data-polished] .sortSelect,.page[data-polished] .filterChip{font-size:12.5px;font-weight:530;color:#dce6eb;background:#182129;min-height:40px;line-height:1.2;border-radius:10px;border:1px solid #34434f;letter-spacing:-.01em}
 .page[data-polished] .filterChip[aria-pressed=true]{color:#122231;background:var(--accent);border-color:var(--accent);font-weight:650}
 .page[data-polished] .sortSelect{padding:0 31px 0 12px;appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23bfd0db' stroke-width='2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;cursor:pointer}
 .page[data-polished] .sortWrap{margin-left:auto}
-.page[data-polished] .filterReset{padding-inline:4px}
+.page[data-polished] .filterReset{min-height:40px;padding-inline:4px}
 .page[data-polished] :is(.filterOption,.filterChip,.refreshButton):active{filter:brightness(.88)}
 :global(html:has(main[data-polished])) .viewer {
   background: var(--contours) right top / 218px auto no-repeat, var(--background);
@@ -390,18 +388,15 @@
 .page[data-polished] .dockButton[data-active="true"] { background: var(--paper) }
 @media(max-width:630px){
  .page[data-polished] .filterGroup{flex-basis:100%;max-width:none}
- .page[data-polished] .filterChip{padding:0 clamp(10px,4vw,24px)}
-}
-@media(max-width:390px){
- .page[data-polished] .filterBar:has(.filterReset) .filterChip{padding-inline:8px}
- .page[data-polished] .filterBar:has(.filterReset) .sortSelect{padding:0 23px 0 7px;background-position:right 5px center}
+ .page[data-polished] .filterChip{min-width:44px;padding:0 clamp(10px,4vw,24px)}
 }
 @media(max-width:355px){
  .page[data-polished] .toolbar{padding-top:calc(8px + var(--safe-top))}
  .page[data-polished] .toolbarMeta{gap:4px}
  .page[data-polished] .clank{padding-inline:11px}
  .page[data-polished] .filterBar{gap:5px}
- .page[data-polished] .filterBar:has(.filterReset) .filterChip,.page[data-polished] .filterBar:has(.filterReset) .sortSelect{font-size:11.5px}
+ .page[data-polished] .filterChip{padding-inline:10px}
+ .page[data-polished] .sortSelect{padding:0 23px 0 7px;background-position:right 5px center}
 }
 @media(min-width:760px){
  .page[data-polished] .toolbar{margin-bottom:16px;padding-top:calc(21px + var(--safe-top))}
@@ -456,5 +451,4 @@
   .page[data-polished] .modelRegionPinned { padding-inline: 3px }
 }
 
-.page[data-polished] .filterGroup{min-width:min(100%,228px)}
 .page[data-polished] .clank:not(:has(.modelOutlook)){display:block;max-width:850px}

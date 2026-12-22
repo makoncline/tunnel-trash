@@ -10,7 +10,7 @@ export type CameraMode = (typeof cameraModes)[number];
 export type PassOption = (typeof passOptions)[number];
 export type ResortFilters = {
   passes: PassOption[];
-  openOnly: boolean;
+  showFar: boolean;
   newSnowOnly: boolean;
   sortBy: (typeof sortOptions)[number];
 };
@@ -25,7 +25,7 @@ export type Preferences = {
 export const defaultPreferences: Preferences = {
   filters: {
     passes: [],
-    openOnly: false,
+    showFar: false,
     newSnowOnly: false,
     sortBy: "fresh",
   },
@@ -122,11 +122,18 @@ export function parsePreferences(raw: string | null): Preferences {
     }
     const { filters, pinned = [], modeDate } = saved;
     if (
-      !hasOnlyKeys(filters, ["pass", "passes", "openOnly", "newSnowOnly", "sortBy"])
+      !hasOnlyKeys(filters, [
+        "pass",
+        "passes",
+        "openOnly",
+        "showFar",
+        "newSnowOnly",
+        "sortBy",
+      ])
     ) {
       return defaultPreferences;
     }
-    const { openOnly, newSnowOnly } = filters;
+    const { showFar = false, newSnowOnly } = filters;
     const passes = parseSavedPasses(filters);
     const sortBy = option(sortOptions, filters.sortBy);
     const gauges = option(gaugeModes, saved.gauges);
@@ -135,13 +142,13 @@ export function parsePreferences(raw: string | null): Preferences {
       !sortBy ||
       !gauges ||
       !validPins(pinned) ||
-      typeof openOnly !== "boolean" ||
+      typeof showFar !== "boolean" ||
       typeof newSnowOnly !== "boolean"
     ) {
       return defaultPreferences;
     }
     return {
-      filters: { passes, openOnly, newSnowOnly, sortBy },
+      filters: { passes, showFar, newSnowOnly, sortBy },
       gauges,
       pinned,
       ...("mode" in saved ? { mode: option(cameraModes, saved.mode) } : {}),
@@ -182,7 +189,7 @@ export function initialPreferences(
     filters: {
       passes: parsePassParam(params.get("pass")) ?? saved.filters.passes,
       sortBy: option(sortOptions, params.get("sort")) ?? saved.filters.sortBy,
-      openOnly: params.get("open") === "1" || saved.filters.openOnly,
+      showFar: params.get("far") === "1" || saved.filters.showFar,
       newSnowOnly: params.get("new") === "1" || params.get("snow") === "1" || saved.filters.newSnowOnly,
     },
     resortId: resortFromUrl(url),
