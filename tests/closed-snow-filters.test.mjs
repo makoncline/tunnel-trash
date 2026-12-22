@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterResorts } from "../src/lib/closed-snow-filters.ts";
+import {
+  filterOutlookRegions,
+  filterResorts,
+  visibleOutlookRegionIds,
+} from "../src/lib/closed-snow-filters.ts";
 import {
   defaultPreferences,
   togglePassFilter,
@@ -136,4 +140,110 @@ test("new resorts use live pass and drive data without a catalog change", () => 
   const noMeta = { ...options, resortsMeta: {} };
   assert.deepEqual(grid({}, noMeta).hidden, ["new"]);
   assert.deepEqual(grid({ passes: ["epic"] }, noMeta).hidden, []);
+});
+
+test("visibleOutlookRegionIds matches pass toggles, 2h+ toggle, and pinned far resorts", () => {
+  const resortIds = ids(resorts);
+  const regionsFor = (filters = {}, pinned = []) =>
+    [
+      ...visibleOutlookRegionIds({
+        resortIds,
+        filters: { ...defaultPreferences.filters, ...filters },
+        roads: null,
+        pinned: new Set(pinned),
+      }),
+    ].sort();
+
+  assert.deepEqual(regionsFor(), ["eldora", "summit", "vail"]);
+  assert.deepEqual(regionsFor({ showFar: true }), [
+    "eldora",
+    "monarch",
+    "steamboat",
+    "summit",
+    "vail",
+  ]);
+  assert.deepEqual(regionsFor({ passes: ["epic"] }), ["summit", "vail"]);
+  assert.deepEqual(regionsFor({ passes: ["ikon"] }), ["eldora", "summit"]);
+  assert.deepEqual(regionsFor({ passes: ["ikon"], showFar: true }), [
+    "eldora",
+    "steamboat",
+    "summit",
+  ]);
+  assert.deepEqual(regionsFor({ passes: ["independent"] }), ["summit"]);
+  assert.deepEqual(regionsFor({ passes: ["independent"], showFar: true }), [
+    "monarch",
+    "summit",
+  ]);
+  assert.deepEqual(regionsFor({ passes: [] }), []);
+  assert.deepEqual(regionsFor({}, ["steamboat"]), [
+    "eldora",
+    "steamboat",
+    "summit",
+    "vail",
+  ]);
+  assert.deepEqual(regionsFor({ passes: ["epic"] }, ["steamboat"]), [
+    "summit",
+    "vail",
+  ]);
+});
+
+test("filterOutlookRegions hides filtered regions and recomputes lead among visible ones", () => {
+  const regions = [
+    { id: "summit", label: "Summit/WP", snowfall: "3–5″" },
+    { id: "vail", label: "Vail", snowfall: "6–8″" },
+    { id: "steamboat", label: "Steamboat", snowfall: "10–12″", lead: true },
+    { id: "eldora", label: "Eldora", snowfall: "2″" },
+    { id: "monarch", label: "Monarch", snowfall: "4″" },
+  ];
+
+  const closeOnly = filterOutlookRegions(
+    regions,
+    new Set(["summit", "vail", "eldora"]),
+  );
+  assert.deepEqual(
+    closeOnly.map((r) => [r.id, Boolean(r.lead)]),
+    [
+      ["summit", false],
+      ["vail", true],
+      ["eldora", false],
+    ],
+  );
+
+  const ikonClose = filterOutlookRegions(
+    regions,
+    new Set(["summit", "eldora"]),
+  );
+  assert.deepEqual(
+    ikonClose.map((r) => [r.id, Boolean(r.lead)]),
+    [
+      ["summit", true],
+      ["eldora", false],
+    ],
+  );
+
+  const allVisible = filterOutlookRegions(
+    regions,
+    new Set(["summit", "vail", "steamboat", "eldora", "monarch"]),
+  );
+  assert.deepEqual(
+    allVisible.map((r) => [r.id, Boolean(r.lead)]),
+    [
+      ["summit", false],
+      ["vail", false],
+      ["steamboat", true],
+      ["eldora", false],
+      ["monarch", false],
+    ],
+  );
+
+  const steamboatOnlyEvent = [
+    { id: "steamboat", label: "Steamboat", snowfall: "5″", lead: true },
+  ];
+  assert.deepEqual(
+    filterOutlookRegions(
+      steamboatOnlyEvent,
+      new Set(["summit", "vail", "eldora"]),
+    ),
+    [],
+  );
 });

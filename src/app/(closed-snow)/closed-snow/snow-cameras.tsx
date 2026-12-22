@@ -24,6 +24,7 @@ import {
   type RecordAnalyticsAction,
 } from "@/lib/closed-snow-analytics";
 import { currentBrief, currentForecast } from "@/lib/closed-snow-freshness";
+import { visibleOutlookRegionIds } from "@/lib/closed-snow-filters";
 import type { Brief } from "@/lib/closed-snow-brief";
 import type { ForecastFeed } from "@/lib/closed-snow-forecast";
 import { normalizePinnedResorts, togglePinnedResort } from "@/lib/closed-snow-pins";
@@ -859,12 +860,21 @@ export function SnowCameras({
                 Object.entries(latestResortsMeta).map(([id, meta]) => [id, meta.regionId]),
               )
             : undefined;
+          const visibleRegions = visibleOutlookRegionIds({
+            resortIds: resorts.entries.map((entry) => entry.resortId),
+            filters,
+            resortsMeta: latestResortsMeta,
+            roads: latestRoads,
+            pinned: new Set(pinned),
+            regionByResort,
+          });
           return (
             <ClankBrief
               brief={activeBrief}
               forecast={activeForecast}
               pinnedResorts={pinned}
               regionByResort={regionByResort}
+              visibleRegions={visibleRegions}
             />
           );
         })()}
