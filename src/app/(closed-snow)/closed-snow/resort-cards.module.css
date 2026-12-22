@@ -126,6 +126,7 @@
 .bareNote{font-size:9.5px;line-height:1.15;font-weight:600;color:var(--warning);white-space:nowrap}
 .contradicted{color:var(--muted)!important;text-decoration:line-through;text-decoration-color:var(--warning);opacity:.78}
 .snowNote{font-size:9.5px;line-height:1.15;font-weight:600;color:var(--accent);white-space:nowrap}
+.resortCount{margin:-4px 4px 10px;font-size:12px;line-height:1.3;color:var(--muted);font-variant-numeric:tabular-nums}
 .emptyFilter{display:flex;flex-wrap:wrap;gap:8px;padding:18px 16px;margin-bottom:24px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--muted)}
 .emptyFilter p{flex-basis:100%;margin:0}
 .cards:has(+ .showFar){margin-bottom:6px}

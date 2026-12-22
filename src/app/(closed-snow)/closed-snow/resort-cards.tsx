@@ -1500,10 +1500,27 @@ export function ResortCards({
     returnFocus.current = button;
     setDialog({ resortId: resort.resortId, date: day?.date ?? null });
   };
+  const totalCount = conditions.entries.length;
+  const shownCount = visibleResorts.length;
+  const hiddenCount = Math.max(0, totalCount - shownCount);
+  const hiddenFarCount = hiddenFarResorts.length;
+  const resortCountLabel =
+    hiddenCount === 0
+      ? `All ${totalCount} resorts`
+      : hiddenFarCount > 0 && hiddenFarCount === hiddenCount
+        ? `${shownCount} of ${totalCount} resorts · ${hiddenFarCount} hidden (2h+)`
+        : hiddenFarCount > 0
+          ? `${shownCount} of ${totalCount} resorts · ${hiddenCount} hidden (${hiddenFarCount} 2h+)`
+          : `${shownCount} of ${totalCount} resorts · ${hiddenCount} hidden`;
   return (
     <>
       {conditions.issue && (
         <p className={viewer.notice} role="status">{conditions.issue}</p>
+      )}
+      {!single && totalCount > 0 && (
+        <p className={styles.resortCount} aria-live="polite">
+          {resortCountLabel}
+        </p>
       )}
       {visibleResorts.length === 0 ? (
         <div className={styles.emptyFilter} role="status">
