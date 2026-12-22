@@ -63,7 +63,12 @@ test("pass toggles narrow both the grid and the farther resort list", () => {
     hidden: [],
   });
 
-  let passes = togglePassFilter([], "ikon");
+  let passes = togglePassFilter(defaultPreferences.filters.passes, "epic");
+  assert.deepEqual(passes, ["ikon", "independent"]);
+  assert.deepEqual(grid({ passes }).hidden, ["steamboat", "monarch"]);
+  assert.equal(grid({ passes, showFar: true }).visible.length, 7);
+  passes = togglePassFilter(passes, "independent");
+  assert.deepEqual(passes, ["ikon"]);
   assert.deepEqual(grid({ passes }).hidden, ["steamboat"]);
   assert.deepEqual(grid({ passes, showFar: true }).visible, [
     "copper",
@@ -73,8 +78,6 @@ test("pass toggles narrow both the grid and the farther resort list", () => {
     "steamboat",
   ]);
   passes = togglePassFilter(passes, "independent");
-  assert.deepEqual(grid({ passes }).hidden, ["steamboat", "monarch"]);
-  assert.equal(grid({ passes, showFar: true }).visible.length, 7);
   passes = togglePassFilter(passes, "ikon");
   assert.deepEqual(grid({ passes }), {
     visible: ["loveland"],
@@ -86,7 +89,7 @@ test("pass toggles narrow both the grid and the farther resort list", () => {
   ]);
   assert.deepEqual(
     grid({ passes: togglePassFilter(passes, "independent") }),
-    grid(),
+    { visible: [], hidden: [] },
   );
   assert.deepEqual(grid({ passes: ["epic"] }).hidden, []);
 });

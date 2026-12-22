@@ -1,5 +1,5 @@
 import type { ResortConditions } from "./closed-snow.ts";
-import type { ResortFilters } from "./closed-snow-preferences.ts";
+import { passOptions, type ResortFilters } from "./closed-snow-preferences.ts";
 import type { ResortMetaMap } from "./closed-snow-resorts.ts";
 import { isFarResort } from "./closed-snow-road-display.ts";
 import type { RoadsFeed } from "./closed-snow-roads.ts";
@@ -22,9 +22,10 @@ export function filterResorts({
 }) {
   const visibleResorts: ResortConditions[] = [];
   const hiddenFarResorts: ResortConditions[] = [];
+  const allPassesSelected = filters.passes.length === passOptions.length;
   for (const resort of resorts) {
     const id = resort.resortId;
-    if (filters.passes.length) {
+    if (!allPassesSelected) {
       const pass = resortsMeta?.[id]?.pass ?? findSeoResort(id)?.pass;
       if (!pass || !filters.passes.includes(pass)) continue;
     }

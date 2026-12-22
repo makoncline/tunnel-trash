@@ -31,6 +31,7 @@ import {
   defaultPreferences,
   initialPreferences,
   parsePreferences,
+  passOptions,
   togglePassFilter,
   type CameraMode,
   type PassOption,
@@ -200,7 +201,9 @@ export function SnowCameras({
     (reportsAvailable ? (resorts.entries[0]?.skiDay.date ?? null) : null);
   const headingDate = skiDayHeading(headingRawDate, checkedAt);
   const filterTags = [
-    filters.passes.length > 0 ? filters.passes.join("+") : null,
+    filters.passes.length < passOptions.length
+      ? (filters.passes.length ? filters.passes.join("+") : "none")
+      : null,
     filters.showFar ? "far" : null,
     filters.newSnowOnly ? "new-snow" : null,
     filters.sortBy !== "fresh" ? `sort:${filters.sortBy}` : null,
