@@ -10,7 +10,7 @@ export type CameraMode = (typeof cameraModes)[number];
 export type PassOption = (typeof passOptions)[number];
 export type ResortFilters = {
   passes: PassOption[];
-  openOnly: boolean;
+  showFar: boolean;
   newSnowOnly: boolean;
   sortBy: (typeof sortOptions)[number];
 };
@@ -24,8 +24,8 @@ export type Preferences = {
 
 export const defaultPreferences: Preferences = {
   filters: {
-    passes: [],
-    openOnly: false,
+    passes: [...passOptions],
+    showFar: false,
     newSnowOnly: false,
     sortBy: "fresh",
   },
@@ -39,7 +39,6 @@ function option<T extends string>(choices: readonly T[], value: unknown) {
 
 export function normalizePasses(passes: readonly PassOption[]): PassOption[] {
   const selected = new Set(passes);
-  if (selected.size === 0 || selected.size === passOptions.length) return [];
   return passOptions.filter((pass) => selected.has(pass));
 }
 
@@ -47,9 +46,8 @@ export function togglePassFilter(
   current: readonly PassOption[],
   pass: PassOption,
 ): PassOption[] {
-  if (current.length === 0) return [pass];
   if (current.includes(pass)) {
-    return normalizePasses(current.filter((item) => item !== pass));
+    return current.filter((item) => item !== pass);
   }
   return normalizePasses([...current, pass]);
 }
@@ -63,7 +61,7 @@ function parseSavedPasses(
   if (hasPass) {
     const legacy = option(legacyPassFilters, filters.pass);
     if (!legacy) return undefined;
-    return legacy === "all" ? [] : [legacy];
+    return legacy === "all" ? [...passOptions] : [legacy];
   }
   if (!Array.isArray(filters.passes)) return undefined;
   const parsed: PassOption[] = [];
@@ -72,12 +70,17 @@ function parseSavedPasses(
     if (!valid) return undefined;
     parsed.push(valid);
   }
-  return normalizePasses(parsed);
+  const normalized = normalizePasses(parsed);
+  if (normalized.length === 0 && !("showFar" in filters)) {
+    return [...passOptions];
+  }
+  return normalized;
 }
 
 function parsePassParam(value: string | null): PassOption[] | undefined {
   if (value === null) return undefined;
-  if (value === "all") return [];
+  if (value === "all") return [...passOptions];
+  if (value === "none") return [];
   const parts = value.split(",");
   if (parts.length === 0) return undefined;
   const parsed: PassOption[] = [];
@@ -122,11 +125,18 @@ export function parsePreferences(raw: string | null): Preferences {
     }
     const { filters, pinned = [], modeDate } = saved;
     if (
-      !hasOnlyKeys(filters, ["pass", "passes", "openOnly", "newSnowOnly", "sortBy"])
+      !hasOnlyKeys(filters, [
+        "pass",
+        "passes",
+        "openOnly",
+        "showFar",
+        "newSnowOnly",
+        "sortBy",
+      ])
     ) {
       return defaultPreferences;
     }
-    const { openOnly, newSnowOnly } = filters;
+    const { showFar = false, newSnowOnly } = filters;
     const passes = parseSavedPasses(filters);
     const sortBy = option(sortOptions, filters.sortBy);
     const gauges = option(gaugeModes, saved.gauges);
@@ -135,13 +145,13 @@ export function parsePreferences(raw: string | null): Preferences {
       !sortBy ||
       !gauges ||
       !validPins(pinned) ||
-      typeof openOnly !== "boolean" ||
+      typeof showFar !== "boolean" ||
       typeof newSnowOnly !== "boolean"
     ) {
       return defaultPreferences;
     }
     return {
-      filters: { passes, openOnly, newSnowOnly, sortBy },
+      filters: { passes, showFar, newSnowOnly, sortBy },
       gauges,
       pinned,
       ...("mode" in saved ? { mode: option(cameraModes, saved.mode) } : {}),
@@ -182,7 +192,7 @@ export function initialPreferences(
     filters: {
       passes: parsePassParam(params.get("pass")) ?? saved.filters.passes,
       sortBy: option(sortOptions, params.get("sort")) ?? saved.filters.sortBy,
-      openOnly: params.get("open") === "1" || saved.filters.openOnly,
+      showFar: params.get("far") === "1" || saved.filters.showFar,
       newSnowOnly: params.get("new") === "1" || params.get("snow") === "1" || saved.filters.newSnowOnly,
     },
     resortId: resortFromUrl(url),

@@ -2,7 +2,16 @@ import type {
   ResortRoadEntry,
   ResortRoadState,
   RoadAlert,
+  RoadsFeed,
 } from "./closed-snow-roads.ts";
+
+export function isFarResort(resortId: string, roads?: RoadsFeed | null): boolean {
+  const baseline = roads?.resorts.find((entry) => entry.resortId === resortId)
+    ?.drive?.baselineSeconds;
+  return baseline == null
+    ? resortId === "steamboat" || resortId === "monarch"
+    : baseline > 120 * 60;
+}
 
 export type DriveTrendLevel =
   | "falling-fast"

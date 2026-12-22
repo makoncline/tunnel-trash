@@ -1,5 +1,6 @@
 import { Pin } from "lucide-react";
 import { selectActiveOutlook, type Brief } from "@/lib/closed-snow-brief";
+import { filterOutlookRegions } from "@/lib/closed-snow-filters";
 import type { ForecastFeed } from "@/lib/closed-snow-forecast";
 import { orderOutlookRegions } from "@/lib/closed-snow-pins";
 import styles from "./snow.module.css";
@@ -12,14 +13,35 @@ export function ClankBrief({
   forecast,
   pinnedResorts = [],
   regionByResort,
+  visibleRegions,
 }: {
   brief: Brief | null;
   forecast?: ForecastFeed | null;
   pinnedResorts?: readonly string[];
   regionByResort?: Record<string, string | undefined>;
+  visibleRegions?: ReadonlySet<string>;
 }) {
   const outlook = selectActiveOutlook(forecast?.outlook, brief?.modelOutlook);
   if (!brief && !outlook) return null;
+  type OutlookEvent = NonNullable<typeof outlook>["events"][number];
+  const visibleEvents: Array<{
+    event: OutlookEvent;
+    regions: OutlookEvent["regions"] | null;
+  }> = [];
+  for (const event of outlook?.events ?? []) {
+    if (!event.regions?.length) {
+      if (visibleRegions?.size !== 0) {
+        visibleEvents.push({ event, regions: null });
+      }
+      continue;
+    }
+    const regions = visibleRegions
+      ? filterOutlookRegions(event.regions, visibleRegions)
+      : event.regions;
+    if (regions.length) {
+      visibleEvents.push({ event, regions });
+    }
+  }
   return (
     <section className={styles.clank} aria-labelledby={brief ? "clank-heading" : "outlook-heading"}>
       {brief && (
@@ -42,10 +64,10 @@ export function ClankBrief({
           <div className={styles.modelOutlookHeader}>
             <h3 id={brief ? undefined : "outlook-heading"}>7-day snow outlook</h3>
           </div>
-          {outlook.events.length > 0 ? (
+          {visibleEvents.length > 0 ? (
             <ul className={styles.modelEvents}>
-              {outlook.events.map((event) => {
-                const hasRegions = !!event.regions?.length;
+              {visibleEvents.map(({ event, regions }) => {
+                const hasRegions = !!regions?.length;
                 return (
                   <li key={event.window} className={styles.modelEvent}>
                     <div className={styles.modelEventTop}>
@@ -59,7 +81,7 @@ export function ClankBrief({
                     </div>
                     {hasRegions && (
                       <p className={styles.modelRegions}>
-                        {orderOutlookRegions(event.regions!, pinnedResorts, regionByResort).map((region, index) => (
+                        {orderOutlookRegions(regions, pinnedResorts, regionByResort).map((region, index) => (
                           <span key={region.id} className={styles.modelRegionItem}>
                             {index > 0 && (
                               <span className={styles.modelRegionSep} aria-hidden="true">
@@ -110,6 +132,12 @@ export function ClankBrief({
                 );
               })}
             </ul>
+          ) : outlook.events.length > 0 ? (
+            <p className={styles.modelDetail}>
+              {visibleRegions?.size === 0
+                ? "Select a pass to see the 7-day regional outlook."
+                : "No significant snow forecast for your selected resorts."}
+            </p>
           ) : (
             <p className={styles.modelSummary}>{outlook.summary}</p>
           )}

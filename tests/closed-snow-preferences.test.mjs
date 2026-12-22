@@ -18,7 +18,7 @@ const atMidnight = denverDateString(Date.parse("2026-11-29T07:00:00Z"));
 const legacy = {
   filters: {
     passes: ["epic"],
-    openOnly: false,
+    showFar: false,
     newSnowOnly: false,
     sortBy: "base",
   },
@@ -35,6 +35,61 @@ const legacySinglePass = {
   },
 };
 const sameDay = { ...legacy, mode: "now", modeDate: "2026-11-28" };
+
+test("the default grid shows all passes and hides farther resorts", () => {
+  assert.deepEqual(defaultPreferences.filters, {
+    passes: ["epic", "ikon", "independent"],
+    showFar: false,
+    newSnowOnly: false,
+    sortBy: "fresh",
+  });
+  assert.deepEqual(parsePreferences(null), defaultPreferences);
+});
+
+test("old open-only settings have no effect on saved choices", () => {
+  const filters = {
+    passes: ["ikon", "independent"],
+    newSnowOnly: true,
+    sortBy: "drive",
+  };
+  const saved = { ...sameDay, filters, pinned: ["steamboat", "loveland"] };
+  for (const previous of [{}, { openOnly: true }, { openOnly: false }]) {
+    const raw = JSON.stringify({
+      ...saved,
+      filters: { ...filters, ...previous },
+    });
+    assert.deepEqual(parsePreferences(raw), {
+      ...saved,
+      filters: { ...filters, showFar: false },
+    });
+  }
+  const legacyAll = JSON.stringify({
+    ...saved,
+    filters: { passes: [], openOnly: false, newSnowOnly: false, sortBy: "fresh" },
+  });
+  assert.deepEqual(parsePreferences(legacyAll).filters.passes, [
+    "epic",
+    "ikon",
+    "independent",
+  ]);
+});
+
+test("2h+ persists and only far=1 enables it in a shared link", () => {
+  const saved = { ...sameDay, filters: { ...sameDay.filters, showFar: true } };
+  const parsed = parsePreferences(JSON.stringify(saved));
+  assert.deepEqual(parsed, saved);
+  assert.equal(
+    initialPreferences(parsed, new URL(page), beforeMidnight).filters.showFar,
+    true,
+  );
+  for (const query of ["far=1", "open=1", "far=0", "far=true"]) {
+    const url = new URL(`${page}?${query}`);
+    assert.equal(
+      initialPreferences(sameDay, url, beforeMidnight).filters.showFar,
+      query === "far=1",
+    );
+  }
+});
 
 test("saved camera mode expires at Denver midnight", () => {
   const saved = parsePreferences(JSON.stringify(sameDay));
@@ -59,7 +114,7 @@ test("older and malformed mode preferences keep existing filters and gauges", ()
         filters: { ...legacySinglePass.filters, pass: "all" },
       }),
     ).filters.passes,
-    [],
+    ["epic", "ikon", "independent"],
   );
   assert.deepEqual(initialPreferences(saved, new URL(page), beforeMidnight), {
     mode: "morning",
@@ -95,7 +150,8 @@ test("saved preferences reject extra fields and invalid pin lists", () => {
     { ...legacy, filters: { ...legacy.filters, extra: true } },
     { ...legacy, filters: { ...legacy.filters, pass: "epic" } },
     { ...legacy, filters: { ...legacy.filters, passes: ["other"] } },
-    { ...legacy, filters: { ...legacy.filters, openOnly: "false" } },
+    { ...legacy, filters: { ...legacy.filters, showFar: "false" } },
+    { ...legacy, filters: { ...legacy.filters, showFar: null } },
     { ...legacy, pinned: null },
     { ...legacy, pinned: [""] },
     { ...legacy, pinned: ["a".repeat(41)] },
@@ -105,29 +161,31 @@ test("saved preferences reject extra fields and invalid pin lists", () => {
   }
 });
 
-test("pass toggles support multi-select combinations and collapse to All", () => {
+test("pass toggles stay independent when toggling on or off", () => {
+  const all = ["epic", "ikon", "independent"];
+  assert.deepEqual(togglePassFilter(all, "epic"), ["ikon", "independent"]);
+  assert.deepEqual(togglePassFilter(["ikon", "independent"], "epic"), all);
+  assert.deepEqual(togglePassFilter(["ikon", "independent"], "ikon"), [
+    "independent",
+  ]);
+  assert.deepEqual(togglePassFilter(["independent"], "independent"), []);
   assert.deepEqual(togglePassFilter([], "ikon"), ["ikon"]);
   assert.deepEqual(togglePassFilter(["ikon"], "independent"), [
     "ikon",
     "independent",
   ]);
-  assert.deepEqual(togglePassFilter(["ikon", "independent"], "epic"), []);
-  assert.deepEqual(togglePassFilter(["ikon", "independent"], "ikon"), [
-    "independent",
-  ]);
-  assert.deepEqual(togglePassFilter(["independent"], "independent"), []);
 });
 
 test("valid URL controls take precedence without changing saved preferences", () => {
   const saved = parsePreferences(JSON.stringify(sameDay));
   const url = new URL(
-    `${page}?mode=morning&pass=ikon&sort=drive&open=1&snow=1&resort=copper#vail`,
+    `${page}?mode=morning&pass=ikon&sort=drive&far=1&snow=1&resort=copper#vail`,
   );
   assert.deepEqual(initialPreferences(saved, url, beforeMidnight), {
     mode: "morning",
     filters: {
       passes: ["ikon"],
-      openOnly: true,
+      showFar: true,
       newSnowOnly: true,
       sortBy: "drive",
     },
@@ -142,7 +200,7 @@ test("valid URL controls take precedence without changing saved preferences", ()
   const nextDayUrl = new URL(`${page}?mode=now&pass=all#beaver%2Dcreek`);
   assert.deepEqual(initialPreferences(saved, nextDayUrl, atMidnight), {
     mode: "now",
-    filters: { ...legacy.filters, passes: [] },
+    filters: { ...legacy.filters, passes: ["epic", "ikon", "independent"] },
     resortId: "beaver-creek",
   });
   assert.deepEqual(
@@ -164,7 +222,7 @@ test("valid URL controls take precedence without changing saved preferences", ()
       new URL(`${page}?pass=epic,ikon,independent`),
       beforeMidnight,
     ).filters.passes,
-    [],
+    ["epic", "ikon", "independent"],
   );
   assert.deepEqual(
     parsePreferences(
@@ -177,7 +235,7 @@ test("valid URL controls take precedence without changing saved preferences", ()
 test("invalid URL controls fall back to saved preferences and a valid hash", () => {
   const saved = parsePreferences(JSON.stringify(sameDay));
   const url = new URL(
-    `${page}?mode=unknown&pass=other&sort=other&open=true&snow=0&resort=%20#vail`,
+    `${page}?mode=unknown&pass=other&sort=other&far=true&snow=0&resort=%20#vail`,
   );
   assert.deepEqual(initialPreferences(saved, url, beforeMidnight), {
     mode: "now",
@@ -191,7 +249,7 @@ test("invalid URL controls fall back to saved preferences and a valid hash", () 
 });
 
 test("manual and automatic document refresh keep shared-link parameters and the hash", () => {
-  const shared = "?mode=now&pass=ikon&sort=base&open=1&snow=1&resort=copper";
+  const shared = "?mode=now&pass=ikon&sort=base&far=1&snow=1&resort=copper";
   const href = `${page}${shared}&cs_build=old#vail`;
   for (const [expectedBuild, extra] of [
     [null, ""],

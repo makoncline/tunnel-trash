@@ -24,6 +24,7 @@ import {
   type RecordAnalyticsAction,
 } from "@/lib/closed-snow-analytics";
 import { currentBrief, currentForecast } from "@/lib/closed-snow-freshness";
+import { visibleOutlookRegionIds } from "@/lib/closed-snow-filters";
 import type { Brief } from "@/lib/closed-snow-brief";
 import type { ForecastFeed } from "@/lib/closed-snow-forecast";
 import { normalizePinnedResorts, togglePinnedResort } from "@/lib/closed-snow-pins";
@@ -31,6 +32,7 @@ import {
   defaultPreferences,
   initialPreferences,
   parsePreferences,
+  passOptions,
   togglePassFilter,
   type CameraMode,
   type PassOption,
@@ -90,6 +92,7 @@ const PULL_HOLD = 44;
 const PULL_START_SLOP = 10;
 
 const preferencesKey = "closed-snow:prefs:v1";
+const allResortFilters = { ...defaultPreferences.filters, showFar: true };
 
 function todayInDenver() {
   return denverDateString(Date.now());
@@ -144,7 +147,8 @@ export function SnowCameras({
   const [feeds, setFeeds] = useState({ current, morning });
   const [resorts, setResorts] = useState(conditions);
   const [mode, setMode] = useState<CameraMode>("morning");
-  const [filters, setFilters] = useState(defaultPreferences.filters);
+  const [gridFilters, setGridFilters] = useState(defaultPreferences.filters);
+  const filters = focusResort ? allResortFilters : gridFilters;
   const [overrides, setOverrides] = useState<Record<string, CameraMode>>({});
   const polished = !focusResort;
   const [selected, setSelected] = useState<{ resortId: string; name: string } | null>(null);
@@ -198,8 +202,10 @@ export function SnowCameras({
     (reportsAvailable ? (resorts.entries[0]?.skiDay.date ?? null) : null);
   const headingDate = skiDayHeading(headingRawDate, checkedAt);
   const filterTags = [
-    filters.passes.length > 0 ? filters.passes.join("+") : null,
-    filters.openOnly ? "open" : null,
+    filters.passes.length < passOptions.length
+      ? (filters.passes.length ? filters.passes.join("+") : "none")
+      : null,
+    filters.showFar ? "far" : null,
     filters.newSnowOnly ? "new-snow" : null,
     filters.sortBy !== "fresh" ? `sort:${filters.sortBy}` : null,
   ].filter(Boolean);
@@ -241,7 +247,7 @@ export function SnowCameras({
       }
       savedPreferences.current = saved;
       const initial = initialPreferences(saved, new URL(window.location.href), todayInDenver());
-      setFilters(initial.filters);
+      setGridFilters(initial.filters);
       setMode(initial.mode);
       setLinkedResortId(initial.resortId);
       setGauges(saved.gauges);
@@ -610,18 +616,18 @@ export function SnowCameras({
   }
 
   function updateFilters(update: Partial<ResortFilters>) {
-    setFilters((previous) => ({ ...previous, ...update }));
+    setGridFilters((previous) => ({ ...previous, ...update }));
     savePreferences({ filters: { ...savedPreferences.current.filters, ...update } });
   }
 
-  function selectAllPasses() {
-    recordAction("filter_change", "pass:all");
-    updateFilters({ passes: [] });
+  function setShowFar(showFar: boolean) {
+    recordAction("filter_change", showFar ? "far:on" : "far:off");
+    updateFilters({ showFar });
   }
 
   function togglePass(pass: PassOption) {
     const next = togglePassFilter(filters.passes, pass);
-    const active = next.length === 0 || next.includes(pass);
+    const active = !filters.passes.includes(pass);
     recordAction("filter_change", `pass:${pass}:${active ? "on" : "off"}`);
     updateFilters({ passes: next });
   }
@@ -629,6 +635,11 @@ export function SnowCameras({
   function resetFilters() {
     recordAction("filter_change", "reset");
     updateFilters(defaultPreferences.filters);
+  }
+
+  function showAllResorts() {
+    recordAction("filter_change", "show-all");
+    updateFilters(allResortFilters);
   }
 
   function open(target: OpenCameraTarget, button: HTMLButtonElement) {
@@ -758,7 +769,7 @@ export function SnowCameras({
         <header className={styles.focusHeader}>
           <div className={styles.focusTopRow}>
             <Link href="/closed-snow" prefetch={false} className={styles.focusBack} onClick={() => recordAction("resort_link_click", "back:index")}>
-              ← All 11 Colorado stakes
+              ← Colorado snow stakes
             </Link>
             <div className={styles.toolbarMeta}>
               <div className={styles.toolbarText}>
@@ -849,12 +860,21 @@ export function SnowCameras({
                 Object.entries(latestResortsMeta).map(([id, meta]) => [id, meta.regionId]),
               )
             : undefined;
+          const visibleRegions = visibleOutlookRegionIds({
+            resortIds: resorts.entries.map((entry) => entry.resortId),
+            filters,
+            resortsMeta: latestResortsMeta,
+            roads: latestRoads,
+            pinned: new Set(pinned),
+            regionByResort,
+          });
           return (
             <ClankBrief
               brief={activeBrief}
               forecast={activeForecast}
               pinnedResorts={pinned}
               regionByResort={regionByResort}
+              visibleRegions={visibleRegions}
             />
           );
         })()}
@@ -862,15 +882,6 @@ export function SnowCameras({
       {!focusResort && reportsAvailable && (
         <div className={styles.filterBar} role="region" aria-label="Filter resorts">
           <div className={styles.filterGroup} role="group" aria-label="Pass">
-            <button
-              type="button"
-              className={styles.filterOption}
-              aria-pressed={filters.passes.length === 0}
-              onClick={selectAllPasses}
-            >
-              All
-            </button>
-            <span className={styles.filterDivider} aria-hidden="true" />
             {(
               [
                 ["epic", "Epic"],
@@ -892,13 +903,11 @@ export function SnowCameras({
           <button
             type="button"
             className={styles.filterChip}
-            aria-pressed={filters.openOnly}
-            onClick={() => {
-              recordAction("filter_change", filters.openOnly ? "open:off" : "open:on");
-              updateFilters({ openOnly: !filters.openOnly });
-            }}
+            aria-pressed={filters.showFar}
+            title="Include resorts more than two hours away in normal traffic"
+            onClick={() => setShowFar(!filters.showFar)}
           >
-            Open
+            2h+
           </button>
           <button
             type="button"
@@ -951,8 +960,9 @@ export function SnowCameras({
           forecast={currentForecast(latestForecast, checkedAt) ? latestForecast : null}
           resortsMeta={latestResortsMeta}
           mode={mode}
-          filters={focusResort ? defaultPreferences.filters : filters}
-          onResetFilters={resetFilters}
+          filters={filters}
+          onShowAllResorts={showAllResorts}
+          onShowFar={() => setShowFar(true)}
           overrides={overrides}
           onCardMode={setCardMode}
           pinnedResorts={pinned}

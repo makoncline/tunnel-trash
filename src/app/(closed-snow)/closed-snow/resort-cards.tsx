@@ -41,7 +41,9 @@ import {
   type ResortConditions,
 } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
+import { filterResorts } from "@/lib/closed-snow-filters";
 import type { ResortMetaMap } from "@/lib/closed-snow-resorts";
+import { findSeoResort } from "@/lib/closed-snow-seo";
 import {
   driveSeverity,
   driveTrendLabel,
@@ -77,20 +79,6 @@ export type OpenCameraTarget = {
   initialMedia: string;
 };
 type InlinePlayback = { resortId: string; kind: Clip["kind"] };
-
-export const RESORT_PASSES: Record<string, "epic" | "ikon" | "independent"> = {
-  vail: "epic",
-  "beaver-creek": "epic",
-  breckenridge: "epic",
-  keystone: "epic",
-  copper: "ikon",
-  "winter-park": "ikon",
-  "arapahoe-basin": "ikon",
-  eldora: "ikon",
-  steamboat: "ikon",
-  loveland: "independent",
-  monarch: "independent",
-};
 
 type Day = ResortConditions["history"][number];
 type View = { camera: Camera; basis: string; title: string };
@@ -1237,7 +1225,8 @@ export function ResortCards({
   resortsMeta,
   mode,
   filters,
-  onResetFilters,
+  onShowAllResorts,
+  onShowFar,
   overrides,
   onCardMode,
   pinnedResorts = [],
@@ -1256,7 +1245,8 @@ export function ResortCards({
   resortsMeta?: ResortMetaMap;
   mode: CameraMode;
   filters: ResortFilters;
-  onResetFilters: () => void;
+  onShowAllResorts: () => void;
+  onShowFar?: () => void;
   overrides: Record<string, CameraMode>;
   onCardMode: (resortId: string, next: CameraMode) => void;
   pinnedResorts?: readonly string[];
@@ -1395,7 +1385,21 @@ export function ResortCards({
     if (!entry || entry.road.closed || !entry.drive) return Number.MAX_SAFE_INTEGER;
     return entry.drive.travelSeconds;
   };
-  const sortedResorts = [...conditions.entries].sort((a, b) => {
+  const pinnedSet = new Set(pinnedResorts);
+  const { visibleResorts, hiddenFarResorts } = filterResorts({
+    resorts: conditions.entries,
+    filters,
+    resortsMeta,
+    roads,
+    pinned: pinnedSet,
+    hasNewSnow: (resort) => hasNewSnow(resort, leadView(resort, morning)),
+  });
+  const farNames = hiddenFarResorts
+    .map(({ resortId, name }) =>
+      resortsMeta?.[resortId]?.shortName ?? findSeoResort(resortId)?.name ?? name,
+    )
+    .join(", ");
+  visibleResorts.sort((a, b) => {
     const pinnedDiff = comparePinnedFirst(a.resortId, b.resortId, pinnedResorts);
     if (pinnedDiff) return pinnedDiff;
     const openDiff =
@@ -1428,19 +1432,6 @@ export function ResortCards({
       week(b) - week(a) ||
       position(a.resortId) - position(b.resortId)
     );
-  });
-  const visibleResorts = sortedResorts.filter((resort) => {
-    const resortPass = resortsMeta?.[resort.resortId]?.pass ?? RESORT_PASSES[resort.resortId];
-    if (filters.passes.length > 0 && (!resortPass || !filters.passes.includes(resortPass))) {
-      return false;
-    }
-    if (filters.openOnly && resort.operatingStatus.value !== "open") {
-      return false;
-    }
-    if (filters.newSnowOnly && !hasNewSnow(resort, leadView(resort, morning))) {
-      return false;
-    }
-    return true;
   });
   const todayDate = denverDateString(now);
 
@@ -1509,18 +1500,40 @@ export function ResortCards({
     returnFocus.current = button;
     setDialog({ resortId: resort.resortId, date: day?.date ?? null });
   };
+  const totalCount = conditions.entries.length;
+  const shownCount = visibleResorts.length;
+  const hiddenCount = Math.max(0, totalCount - shownCount);
+  const hiddenFarCount = hiddenFarResorts.length;
+  const resortCountLabel =
+    hiddenCount === 0
+      ? `All ${totalCount} resorts`
+      : hiddenFarCount > 0 && hiddenFarCount === hiddenCount
+        ? `${shownCount} of ${totalCount} resorts · ${hiddenFarCount} hidden (2h+)`
+        : hiddenFarCount > 0
+          ? `${shownCount} of ${totalCount} resorts · ${hiddenCount} hidden (${hiddenFarCount} 2h+)`
+          : `${shownCount} of ${totalCount} resorts · ${hiddenCount} hidden`;
   return (
     <>
       {conditions.issue && (
         <p className={viewer.notice} role="status">{conditions.issue}</p>
       )}
+      {!single && totalCount > 0 && (
+        <p className={styles.resortCount} aria-live="polite">
+          {resortCountLabel}
+        </p>
+      )}
       {visibleResorts.length === 0 ? (
         <div className={styles.emptyFilter} role="status">
           <p>No resorts match the selected filters.</p>
+          {hiddenFarResorts.length > 0 && (
+            <button type="button" className={styles.textButton} onClick={onShowFar}>
+              Show 2h+
+            </button>
+          )}
           <button
             type="button"
             className={styles.textButton}
-            onClick={onResetFilters}
+            onClick={onShowAllResorts}
           >
             Show all resorts
           </button>
@@ -1582,7 +1595,7 @@ export function ResortCards({
                   }}
                   openMore={(button) => show(resort, null, button)}
                   openDay={(day, button) => show(resort, day, button)}
-                  pinned={pinnedResorts.includes(resort.resortId)}
+                  pinned={pinnedSet.has(resort.resortId)}
                   onTogglePin={
                     onTogglePin ? () => onTogglePin(resort.resortId) : undefined
                   }
@@ -1592,6 +1605,16 @@ export function ResortCards({
             });
           })()}
         </div>
+      )}
+      {visibleResorts.length > 0 && hiddenFarResorts.length > 0 && (
+        <button type="button" className={styles.showFar} onClick={onShowFar}>
+          <span>
+            +{hiddenFarResorts.length} farther{" "}
+            {hiddenFarResorts.length === 1 ? "resort" : "resorts"} ({farNames})
+          </span>
+          {" · "}
+          <strong>Show 2h+</strong>
+        </button>
       )}
       {dialogOpen && dialogResort && (
         <ResortDetails
