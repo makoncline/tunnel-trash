@@ -46,9 +46,11 @@ export default function PwaInstallPrompt({
       element.name = "Closed Snow";
       element.description = "Check Colorado resort snow stakes before you drive.";
       element.icon = "/closed-snow-icon-192.png?v=2";
-      element.installDescription = "You can also look for Install app in your browser menu.";
+      element.installDescription = "Save Closed Snow as an app for one-tap morning stake checks.";
+      element.disableScreenshots = true;
       element.manualApple = true;
       element.manualChrome = true;
+      element.manualHowTo = true;
       element.styles = theme;
       for (const event of choiceEvents) element.addEventListener(event, onChoice);
       element.addEventListener("pwa-install-fail-event", onUnavailable);
