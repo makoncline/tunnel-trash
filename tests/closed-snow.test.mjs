@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "node:http";
-import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, loadConditions, loadFeed, openTrailPercent, reportedSnowByDate, reportOf, reportStake, skiDayHeading, stakeContradictsReport, stakeShowsUnreportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
+import { assetUrl, conditionsFreshness, denverDateString, freshLabelOf, freshSnowOf, freshSnowRank, isSameCapture, last5DaysOf, last5TotalOf, loadConditions, loadFeed, morningHeroSnowOf, openTrailPercent, reportedSnowByDate, reportOf, reportStake, skiDayHeading, stakeContradictsReport, stakeShowsUnreportedSnow, sumReportedSnow, upcomingForecastWindow } from "../src/lib/closed-snow.ts";
 import { cleanSurfaceCondition, driveSeverity, driveTrendLevel, formatDriveMinutes, isMajorRoadAlert, roadsSchema, shortAlertLocation } from "../src/lib/closed-snow-roads.ts";
 import { loadSkiDayWeather, skiDayWindowAt } from "../src/lib/closed-snow-weather.ts";
 import { briefSchema, selectActiveOutlook } from "../src/lib/closed-snow-brief.ts";
@@ -195,6 +195,124 @@ test("resort cards lead with 24-hour snow and fall back to overnight when 24h is
   const stale = resort("copper", { status: "stale", overnight: { min: 1, max: 1 }, snow24: { min: 7, max: 7 } });
   assert.equal(freshSnowOf(stale), null);
   assert.equal(freshLabelOf(stale), "24 hr");
+
+  // Morning hero leads with overnight snow and falls back to 24h for 24h-only resorts
+  const eldora = resort("eldora", { overnight: { min: 0, max: 0 }, snow24: { min: 4, max: 4 } });
+  assert.deepEqual(morningHeroSnowOf(eldora), {
+    depth: { min: 0, max: 0 },
+    windowLabel: "Overnight",
+    kind: "overnight",
+  });
+  assert.deepEqual(morningHeroSnowOf(vail), {
+    depth: { min: 5, max: 5 },
+    windowLabel: "Overnight (12 hr)",
+    kind: "overnight",
+  });
+  const abasin = resort("arapahoe-basin", { overnight: null, snow24: { min: 1, max: 1 } });
+  assert.deepEqual(morningHeroSnowOf(abasin), {
+    depth: { min: 1, max: 1 },
+    windowLabel: "24 hr",
+    kind: "24h-only",
+  });
+  assert.deepEqual(morningHeroSnowOf(stale), {
+    depth: null,
+    windowLabel: "Overnight",
+    kind: "missing",
+  });
+
+  // sumReportedSnow sums available days (including fractions) and returns null only when none exist
+  assert.deepEqual(
+    sumReportedSnow([
+      { date: "2026-12-19", depth: { min: 0, max: 0 }, overnight: null, stakeBare: false, trustedDepth: { min: 0, max: 0 } },
+      { date: "2026-12-20", depth: { min: 0, max: 0 }, overnight: null, stakeBare: false, trustedDepth: { min: 0, max: 0 } },
+      { date: "2026-12-21", depth: { min: 0, max: 0 }, overnight: null, stakeBare: false, trustedDepth: { min: 0, max: 0 } },
+      { date: "2026-12-22", depth: { min: 2.5, max: 2.5 }, overnight: null, stakeBare: false, trustedDepth: { min: 2.5, max: 2.5 } },
+      { date: "2026-12-23", depth: { min: 1, max: 1 }, overnight: null, stakeBare: false, trustedDepth: { min: 1, max: 1 } },
+    ]),
+    { min: 3.5, max: 3.5 },
+  );
+  assert.deepEqual(
+    sumReportedSnow([
+      { date: "2026-12-22", depth: { min: 2, max: 2 }, overnight: null, stakeBare: false, trustedDepth: { min: 2, max: 2 } },
+      { date: "2026-12-23", depth: null, overnight: null, stakeBare: false, trustedDepth: null },
+    ]),
+    { min: 2, max: 2 },
+  );
+  assert.equal(
+    sumReportedSnow([
+      { date: "2026-12-23", depth: null, overnight: null, stakeBare: false, trustedDepth: null },
+    ]),
+    null,
+  );
+
+  // Midnight stale guard: cached "current" report from an earlier Denver date is stale after midnight,
+  // while same-day reports stay current after afternoon ski-day rollover.
+  const cachedDec23 = {
+    resortId: "vail",
+    overnightLabel: "Overnight (12 hr)",
+    skiDay: { date: "2026-12-24" },
+    report: {
+      status: "current",
+      data: {
+        reportedAt: "2026-12-23T12:40:00.000Z", // 2026-12-23 05:40 MST
+        overnight: { min: 2, max: 2 },
+        snow24: { min: 2, max: 2 },
+      },
+    },
+    history: [
+      { date: "2026-12-18", snow24: { min: 0, max: 0 }, overnight: { min: 0, max: 0 }, stake: null },
+      { date: "2026-12-19", snow24: { min: 9, max: 9 }, overnight: { min: 9, max: 9 }, stake: null },
+      { date: "2026-12-20", snow24: { min: 0, max: 0 }, overnight: { min: 0, max: 0 }, stake: null },
+      { date: "2026-12-21", snow24: { min: 0, max: 0 }, overnight: { min: 0, max: 0 }, stake: null },
+      { date: "2026-12-22", snow24: { min: 4, max: 4 }, overnight: { min: 4, max: 4 }, stake: null },
+      { date: "2026-12-23", snow24: { min: 0, max: 0 }, overnight: { min: 0, max: 0 }, stake: null },
+    ],
+  };
+  assert.deepEqual(morningHeroSnowOf(cachedDec23, "2026-12-23").depth, { min: 2, max: 2 });
+  assert.equal(reportOf(cachedDec23, "2026-12-24"), null);
+  assert.deepEqual(morningHeroSnowOf(cachedDec23, "2026-12-24"), {
+    depth: null,
+    windowLabel: "Overnight",
+    kind: "missing",
+  });
+  assert.deepEqual(last5TotalOf(cachedDec23, "2026-12-23"), { min: 15, max: 15 });
+  // After Denver midnight, Dec 19 (9") drops off and synthetic Dec 24 (null, isToday=true) enters
+  const afterMidnightDays = last5DaysOf(cachedDec23, "2026-12-24");
+  assert.deepEqual(
+    afterMidnightDays.map((entry) => [entry.day.date, entry.reported.depth?.max ?? null, entry.isToday, entry.inHistory]),
+    [
+      ["2026-12-20", 0, false, true],
+      ["2026-12-21", 0, false, true],
+      ["2026-12-22", 4, false, true],
+      ["2026-12-23", 0, false, true],
+      ["2026-12-24", null, true, false],
+    ],
+  );
+  assert.deepEqual(last5TotalOf(cachedDec23, "2026-12-24"), { min: 4, max: 4 });
+
+  // Overnight-only report populates the overnight hero without leaking into 24h daily bars
+  const overnightOnlyDay = {
+    resortId: "winter-park",
+    overnightLabel: "Since lifts closed",
+    skiDay: { date: "2026-12-23" },
+    report: {
+      status: "current",
+      data: {
+        reportedAt: "2026-12-23T13:00:00.000Z",
+        overnight: { min: 3, max: 3 },
+        snow24: null,
+      },
+    },
+    history: [
+      { date: "2026-12-22", snow24: null, overnight: { min: 4, max: 4 }, stake: null },
+      { date: "2026-12-23", snow24: null, overnight: { min: 3, max: 3 }, stake: null },
+    ],
+  };
+  assert.deepEqual(morningHeroSnowOf(overnightOnlyDay, "2026-12-23").depth, { min: 3, max: 3 });
+  const days = reportedSnowByDate(overnightOnlyDay, "2026-12-23");
+  assert.equal(days.get("2026-12-22")?.depth, null);
+  assert.equal(days.get("2026-12-23")?.depth, null);
+  assert.equal(last5TotalOf(overnightOnlyDay, "2026-12-23"), null);
 });
 
 // The conditions golden is a real Nov 16 export from the producer's conditions view.

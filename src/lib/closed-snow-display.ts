@@ -145,20 +145,89 @@ export function reportStake(
   return morningCamera;
 }
 
-export function reportOf(resort: ResortConditions) {
-  return resort.report.status === "current" ? resort.report.data : null;
+export function reportOf(resort: ResortConditions, todayDate?: string) {
+  if (resort.report.status !== "current" || !resort.report.data) return null;
+  if (todayDate) {
+    const reportDate = resort.report.data.reportedAt
+      ? denverDateString(Date.parse(resort.report.data.reportedAt))
+      : resort.skiDay.date;
+    if (reportDate < todayDate) return null;
+  }
+  return resort.report.data;
 }
 
-export function freshSnowOf(resort: ResortConditions): Depth | null {
-  const report = reportOf(resort);
+export function freshSnowOf(
+  resort: ResortConditions,
+  todayDate?: string,
+): Depth | null {
+  const report = reportOf(resort, todayDate);
   return report?.snow24 ?? report?.overnight ?? null;
 }
 
-export function freshLabelOf(resort: ResortConditions): string {
-  const report = reportOf(resort);
+export function freshLabelOf(
+  resort: ResortConditions,
+  todayDate?: string,
+): string {
+  const report = reportOf(resort, todayDate);
   if (report?.snow24) return "24 hr";
   if (report?.overnight) return resort.overnightLabel;
   return "24 hr";
+}
+
+export type MorningHeroSnow = {
+  depth: Depth | null;
+  windowLabel: string;
+  kind: "overnight" | "24h-only" | "missing";
+};
+
+export function morningHeroSnowOf(
+  resort: ResortConditions,
+  todayDate?: string,
+): MorningHeroSnow {
+  const report = reportOf(resort, todayDate);
+  if (!report) {
+    return {
+      depth: null,
+      windowLabel: "Overnight",
+      kind: "missing",
+    };
+  }
+  if (report.overnight) {
+    return {
+      depth: report.overnight,
+      windowLabel: resort.overnightLabel,
+      kind: "overnight",
+    };
+  }
+  if (report.snow24) {
+    return {
+      depth: report.snow24,
+      windowLabel: "24 hr",
+      kind: "24h-only",
+    };
+  }
+  return {
+    depth: null,
+    windowLabel: "Overnight",
+    kind: "missing",
+  };
+}
+
+function cleanSum(value: number): number {
+  return Number(value.toFixed(6));
+}
+
+export function sumReportedSnow(days: readonly ReportedSnowDay[]): Depth | null {
+  let min = 0;
+  let max = 0;
+  let count = 0;
+  for (const day of days) {
+    if (!day.depth) continue;
+    min += day.depth.min;
+    max += day.depth.max;
+    count += 1;
+  }
+  return count > 0 ? { min: cleanSum(min), max: cleanSum(max) } : null;
 }
 
 export function stakeContradictsReport(
@@ -209,14 +278,12 @@ export function reportedSnowForDay(
   todayDate: string,
   morningCamera?: Camera,
 ): ReportedSnowDay {
-  const report = reportOf(resort);
+  const report = reportOf(resort, todayDate);
   const reportDate = report?.reportedAt
     ? denverDateString(Date.parse(report.reportedAt))
     : resort.skiDay.date;
   const isCurrentReportDay = report !== null && day.date === reportDate;
-  const depth = isCurrentReportDay
-    ? freshSnowOf(resort)
-    : (day.snow24 ?? day.overnight ?? null);
+  const depth = isCurrentReportDay ? (report.snow24 ?? null) : (day.snow24 ?? null);
   const overnight =
     (isCurrentReportDay
       ? (report.overnight ?? day.overnight)
@@ -243,13 +310,13 @@ export function reportedSnowByDate(
   for (const day of resort.history) {
     map.set(day.date, reportedSnowForDay(resort, day, todayDate, morningCamera));
   }
-  const report = reportOf(resort);
+  const report = reportOf(resort, todayDate);
   if (report) {
     const reportDate = report.reportedAt
       ? denverDateString(Date.parse(report.reportedAt))
       : resort.skiDay.date;
     if (reportDate === todayDate && !map.has(todayDate)) {
-      const depth = freshSnowOf(resort);
+      const depth = report.snow24 ?? null;
       const stake = reportStake(resort, morningCamera);
       const stakeBare = stakeContradictsReport(depth, stake, report.overnight);
       map.set(todayDate, {
@@ -262,6 +329,53 @@ export function reportedSnowByDate(
     }
   }
   return map;
+}
+
+export type Last5DayEntry = {
+  day: HistoryDay;
+  reported: ReportedSnowDay;
+  isToday: boolean;
+  inHistory: boolean;
+};
+
+export function last5DaysOf(
+  resort: ResortConditions,
+  todayDate: string,
+  morningCamera?: Camera,
+): Last5DayEntry[] {
+  const byDate = new Map(resort.history.map((day) => [day.date, day]));
+  const latestHistoryDate = resort.history.at(-1)?.date ?? todayDate;
+  const endDate = latestHistoryDate >= todayDate ? latestHistoryDate : todayDate;
+  const count = Math.min(5, Math.max(resort.history.length, 5));
+  const dates = Array.from({ length: count }, (_, index) =>
+    offsetDate(endDate, index - (count - 1)),
+  );
+  return dates.map((date) => {
+    const existing = byDate.get(date);
+    const day: HistoryDay = existing ?? {
+      date,
+      snow24: null,
+      overnight: null,
+      reportedAt: null,
+      stake: null,
+    };
+    return {
+      day,
+      reported: reportedSnowForDay(resort, day, todayDate, morningCamera),
+      isToday: date === todayDate,
+      inHistory: Boolean(existing),
+    };
+  });
+}
+
+export function last5TotalOf(
+  resort: ResortConditions,
+  todayDate: string,
+  morningCamera?: Camera,
+): Depth | null {
+  return sumReportedSnow(
+    last5DaysOf(resort, todayDate, morningCamera).map((entry) => entry.reported),
+  );
 }
 
 export type Conditions = {
