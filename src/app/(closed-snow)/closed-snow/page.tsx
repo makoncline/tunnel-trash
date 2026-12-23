@@ -9,6 +9,7 @@ import {
   CLOSED_SNOW_INDEX_DESCRIPTION,
   CLOSED_SNOW_INDEX_TITLE,
   closedSnowIndexJsonLd,
+  shareCardOgUrl,
 } from "@/lib/closed-snow-seo";
 import { currentBuildId } from "@/lib/closed-snow-version";
 import { SnowCameras } from "./snow-cameras";
@@ -62,10 +63,10 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/closed-snow-og.png?v=2",
+        url: shareCardOgUrl("all"),
         width: 1200,
         height: 630,
-        alt: "Closed Snow — Colorado snow stake cameras and morning snow reports",
+        alt: "Closed Snow — Colorado morning snow stake cameras and snow reports",
       },
     ],
   },
@@ -73,7 +74,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: CLOSED_SNOW_INDEX_TITLE,
     description: CLOSED_SNOW_INDEX_DESCRIPTION,
-    images: ["/closed-snow-og.png?v=2"],
+    images: [shareCardOgUrl("all")],
   },
 };
 

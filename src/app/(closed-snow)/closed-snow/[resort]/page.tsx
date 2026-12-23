@@ -99,6 +99,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       images: [
         {
           url: meta.imageUrl,
+          width: 1200,
+          height: 630,
           alt: meta.imageAlt,
         },
       ],
