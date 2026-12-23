@@ -157,8 +157,8 @@ test("per-resort SEO metadata and JSON-LD use live snow totals, drive time, and 
   assert.match(meta.description, /Open/);
   assert.match(meta.description, /2h 45m from Denver/);
   assert.equal(meta.imageUrl, shareCardOgUrl("monarch"));
-  assert.match(meta.imageUrl, /\/v1\/og\/monarch\.png$/);
-  assert.match(shareCardOgUrl("all"), /\/v1\/og\/all\.png$/);
+  assert.match(meta.imageUrl, /\/v1\/og\/monarch\.jpg$/);
+  assert.match(shareCardOgUrl("all"), /\/v1\/og\/all\.jpg$/);
 
   const jsonLd = closedSnowResortJsonLd({
     resort: monarch,

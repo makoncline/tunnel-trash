@@ -5,7 +5,7 @@ import type { ResortRoadEntry } from "./closed-snow-roads.ts";
 export const CLOSED_SNOW_SITE_ORIGIN = "https://www.tunnel-trash.com";
 
 export function shareCardOgUrl(target: string): string {
-  return `${CLOSED_SNOW_ORIGIN}/v1/og/${encodeURIComponent(target)}.png`;
+  return `${CLOSED_SNOW_ORIGIN}/v1/og/${encodeURIComponent(target)}.jpg`;
 }
 
 export type SeoResort = {

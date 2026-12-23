@@ -60,25 +60,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!resort) return {};
 
   const isr = { revalidate };
-  const [morning, conditions, roads] = await Promise.all([
-    loadFeed("morning", fetch, isr),
+  const [conditions, roads] = await Promise.all([
     loadConditions(fetch, Date.now, isr),
     loadRoads(fetch, isr),
   ]);
 
   const condition =
     conditions.entries.find((entry) => entry.resortId === resort.id) ?? null;
-  const morningCamera =
-    morning.entries.find(
-      (entry) => entry.cameraId === resort.id || entry.stakeId === resort.id,
-    ) ?? null;
   const road =
     roads?.resorts.find((entry) => entry.resortId === resort.id) ?? null;
 
   const meta = closedSnowResortSeoMeta({
     resort,
     condition,
-    morningCamera,
     road,
   });
 
