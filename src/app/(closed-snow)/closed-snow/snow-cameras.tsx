@@ -399,10 +399,17 @@ export function SnowCameras({
     const isProdOrigin =
       window.location.hostname === "www.tunnel-trash.com" ||
       window.location.hostname === "tunnel-trash.com";
-    if (process.env.NODE_ENV === "production" && isProdOrigin && "serviceWorker" in navigator) {
-      void navigator.serviceWorker
-        .register("/closed-snow-sw.js", { scope: "/closed-snow" })
-        .catch(() => undefined);
+    if ("serviceWorker" in navigator) {
+      if (process.env.NODE_ENV === "production" && isProdOrigin) {
+        void navigator.serviceWorker
+          .register("/closed-snow-sw.js", { scope: "/closed-snow" })
+          .catch(() => undefined);
+      } else if (!isProdOrigin) {
+        void navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+          .catch(() => undefined);
+      }
     }
     const onVisible = () => {
       if (document.hidden) return;
@@ -878,6 +885,7 @@ export function SnowCameras({
               pinnedResorts={pinned}
               regionByResort={regionByResort}
               visibleRegions={visibleRegions}
+              recordAction={recordAction}
             />
           );
         })()}

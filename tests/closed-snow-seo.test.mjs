@@ -151,6 +151,7 @@ test("per-resort SEO metadata and JSON-LD use live snow totals, drive time, and 
     meta.title,
     "Monarch Mountain Snow Stake Cam & Morning Snow Report — Closed Snow",
   );
+  assert.equal(meta.ogTitle, "Monarch — Closed Snow");
   assert.equal(meta.canonical, "/closed-snow/monarch");
   assert.match(meta.description, /4" fresh snow/);
   assert.match(meta.description, /22" base/);

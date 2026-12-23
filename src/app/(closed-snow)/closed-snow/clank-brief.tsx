@@ -1,8 +1,13 @@
-import { Pin } from "lucide-react";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Pin, Share } from "lucide-react";
+import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import { selectActiveOutlook, type Brief } from "@/lib/closed-snow-brief";
 import { filterOutlookRegions } from "@/lib/closed-snow-filters";
 import type { ForecastFeed } from "@/lib/closed-snow-forecast";
 import { orderOutlookRegions } from "@/lib/closed-snow-pins";
+import { buildBriefShareData, triggerShare } from "@/lib/closed-snow-share";
 import styles from "./snow.module.css";
 
 const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -14,15 +19,55 @@ export function ClankBrief({
   pinnedResorts = [],
   regionByResort,
   visibleRegions,
+  recordAction,
 }: {
   brief: Brief | null;
   forecast?: ForecastFeed | null;
   pinnedResorts?: readonly string[];
   regionByResort?: Record<string, string | undefined>;
   visibleRegions?: ReadonlySet<string>;
+  recordAction?: RecordAnalyticsAction;
 }) {
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
   const outlook = selectActiveOutlook(forecast?.outlook, brief?.modelOutlook);
   if (!brief && !outlook) return null;
+
+  async function handleShare() {
+    const outcome = await triggerShare(buildBriefShareData());
+    if (outcome === "shared" || outcome === "copied") {
+      recordAction?.("share_click", "brief");
+    }
+    if (outcome === "copied") {
+      setCopied(true);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    }
+  }
+
+  const shareButton = (
+    <button
+      type="button"
+      className={styles.briefShareButton}
+      data-copied={copied ? "true" : undefined}
+      aria-label={copied ? "Closed Snow link copied" : "Share Closed Snow brief"}
+      title={copied ? "Link copied" : "Share Closed Snow"}
+      onClick={handleShare}
+    >
+      {copied ? (
+        <>
+          <Check size={12} aria-hidden="true" />
+          <span>Copied</span>
+        </>
+      ) : (
+        <Share size={13} aria-hidden="true" />
+      )}
+    </button>
+  );
   type OutlookEvent = NonNullable<typeof outlook>["events"][number];
   const visibleEvents: Array<{
     event: OutlookEvent;
@@ -50,7 +95,10 @@ export function ClankBrief({
             <h2 id="clank-heading" className={brief.headline ? styles.clankEyebrow : undefined}>
               {brief.edition === "evening" ? "Evening brief" : "Morning brief"}
             </h2>
-            <time dateTime={brief.generatedAt}>{time.format(new Date(brief.generatedAt))} MT</time>
+            <div className={styles.clankMeta}>
+              <time dateTime={brief.generatedAt}>{time.format(new Date(brief.generatedAt))} MT</time>
+              {shareButton}
+            </div>
           </div>
           {brief.headline && <p className={styles.clankHeadline}>{brief.headline}</p>}
           {brief.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
@@ -63,6 +111,7 @@ export function ClankBrief({
         >
           <div className={styles.modelOutlookHeader}>
             <h3 id={brief ? undefined : "outlook-heading"}>7-day snow outlook</h3>
+            {!brief && shareButton}
           </div>
           {visibleEvents.length > 0 ? (
             <ul className={styles.modelEvents}>
@@ -143,6 +192,7 @@ export function ClankBrief({
           )}
         </div>
       )}
+      <p className={styles.briefBrand} aria-hidden="true">tunnel-trash.com/closed-snow</p>
     </section>
   );
 }

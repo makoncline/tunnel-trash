@@ -1,10 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
+import { Check, Share } from "lucide-react";
 import { isSameCapture } from "@/lib/closed-snow-display";
 import { preloadClip, type Camera, type Clip } from "@/lib/closed-snow";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import { clipNames, listCameraClips } from "@/lib/closed-snow-cameras";
+import { buildResortShareData, triggerShare } from "@/lib/closed-snow-share";
 import type { CameraMode, Preferences } from "@/lib/closed-snow-preferences";
 import { SnowDialog } from "./snow-dialog";
 import { StakePhoto } from "./stake-photo";
@@ -152,11 +155,29 @@ export function CameraViewer({
       ? morningButtonNames[usableMorning.morning.basis]
       : undefined) ?? "Morning";
 
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
   if (!activeCamera) return null;
 
   function selectCameraMode(next: CameraMode) {
     recordAction("mode_switch", `modal:${next}`);
     setMedia(next);
+  }
+
+  async function handleShare() {
+    const outcome = await triggerShare(buildResortShareData({ resortId, name }));
+    if (outcome === "shared" || outcome === "copied") {
+      recordAction("share_click", `${resortId}:viewer`);
+    }
+    if (outcome === "copied") {
+      setCopied(true);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    }
   }
 
   return (
@@ -222,6 +243,25 @@ export function CameraViewer({
                 Clear stake
               </button>
             )}
+            <button
+              type="button"
+              className={styles.viewerShareButton}
+              data-copied={copied ? "true" : undefined}
+              aria-label={copied ? `${name} link copied` : `Share ${name} snow stake`}
+              onClick={handleShare}
+            >
+              {copied ? (
+                <>
+                  <Check size={14} aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share size={14} aria-hidden="true" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
           </div>
           {allClips.length > 0 && (
             <div

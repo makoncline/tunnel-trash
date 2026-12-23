@@ -142,6 +142,8 @@ export function passDisplayLabel(pass: SeoResort["pass"]): string {
 export const CLOSED_SNOW_INDEX_TITLE =
   "Colorado Snow Stakes & Morning Snow Reports — Closed Snow";
 
+export const CLOSED_SNOW_INDEX_OG_TITLE = "Colorado Snow Stakes — Closed Snow";
+
 export const CLOSED_SNOW_INDEX_DESCRIPTION =
   "Live and pre-clear Colorado snow stake cameras, 24-hour snow reports, 5-day snow history, SNOTEL snowpack, and I-70 road conditions for Vail, Copper, Breckenridge, Keystone, A-Basin, Winter Park, Steamboat, Beaver Creek, Eldora, Loveland, and Monarch.";
 
@@ -215,6 +217,7 @@ export function closedSnowResortSeoMeta({
 
   return {
     title,
+    ogTitle: `${resort.name} — Closed Snow`,
     description,
     canonical: `/closed-snow/${resort.id}`,
     imageUrl,
