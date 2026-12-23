@@ -9,6 +9,7 @@ import {
   closedSnowResortJsonLd,
   closedSnowResortSeoMeta,
   findSeoResort,
+  shareCardOgUrl,
 } from "../src/lib/closed-snow-seo.ts";
 
 test("sitemap includes /closed-snow and all 11 Colorado resort snow stake URLs", () => {
@@ -155,7 +156,9 @@ test("per-resort SEO metadata and JSON-LD use live snow totals, drive time, and 
   assert.match(meta.description, /22" base/);
   assert.match(meta.description, /Open/);
   assert.match(meta.description, /2h 45m from Denver/);
-  assert.match(meta.imageUrl, new RegExp(`/assets/${"a".repeat(64)}\\.jpg$`));
+  assert.equal(meta.imageUrl, shareCardOgUrl("monarch"));
+  assert.match(meta.imageUrl, /\/v1\/og\/monarch\.jpg$/);
+  assert.match(shareCardOgUrl("all"), /\/v1\/og\/all\.jpg$/);
 
   const jsonLd = closedSnowResortJsonLd({
     resort: monarch,

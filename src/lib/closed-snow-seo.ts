@@ -1,8 +1,12 @@
 import type { Camera, Depth, ResortConditions } from "./closed-snow.ts";
-import { assetUrl, freshSnowOf } from "./closed-snow-display.ts";
+import { CLOSED_SNOW_ORIGIN, freshSnowOf } from "./closed-snow-display.ts";
 import type { ResortRoadEntry } from "./closed-snow-roads.ts";
 
 export const CLOSED_SNOW_SITE_ORIGIN = "https://www.tunnel-trash.com";
+
+export function shareCardOgUrl(target: string): string {
+  return `${CLOSED_SNOW_ORIGIN}/v1/og/${encodeURIComponent(target)}.jpg`;
+}
 
 export type SeoResort = {
   id: string;
@@ -181,12 +185,11 @@ export function closedSnowIndexJsonLd() {
 export function closedSnowResortSeoMeta({
   resort,
   condition,
-  morningCamera,
   road,
 }: {
   resort: SeoResort;
   condition: ResortConditions | null;
-  morningCamera: Camera | null;
+  morningCamera?: Camera | null;
   road: ResortRoadEntry | null;
 }) {
   const title = `${resort.fullName} Snow Stake Cam & Morning Snow Report — Closed Snow`;
@@ -208,32 +211,27 @@ export function closedSnowResortSeoMeta({
   const livePrefix = parts.length > 0 ? `${parts.join(", ")}. ` : "";
   const description = `Live and pre-clear snow stake camera for ${resort.fullName} (${resort.region}, ${passDisplayLabel(resort.pass)}): ${livePrefix}Includes official morning snow report, 5-day snowfall history, nearby SNOTEL snowpack, and ${resort.corridor} road conditions.`;
 
-  const imageUrl = morningCamera?.image.file
-    ? assetUrl(morningCamera.image.file)
-    : `${CLOSED_SNOW_SITE_ORIGIN}/closed-snow-og.png?v=2`;
+  const imageUrl = shareCardOgUrl(resort.id);
 
   return {
     title,
     description,
     canonical: `/closed-snow/${resort.id}`,
     imageUrl,
-    imageAlt: `${resort.fullName} snow stake camera — Closed Snow`,
+    imageAlt: `${resort.fullName} morning snow stake card — Closed Snow`,
   };
 }
 
 export function closedSnowResortJsonLd({
   resort,
   condition,
-  morningCamera,
 }: {
   resort: SeoResort;
   condition: ResortConditions | null;
-  morningCamera: Camera | null;
+  morningCamera?: Camera | null;
 }) {
   const pageUrl = `${CLOSED_SNOW_SITE_ORIGIN}/closed-snow/${resort.id}`;
-  const imageUrl = morningCamera?.image.file
-    ? assetUrl(morningCamera.image.file)
-    : `${CLOSED_SNOW_SITE_ORIGIN}/closed-snow-og.png?v=2`;
+  const imageUrl = shareCardOgUrl(resort.id);
 
   return {
     "@context": "https://schema.org",
