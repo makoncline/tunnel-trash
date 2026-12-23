@@ -1042,6 +1042,18 @@ export function SnowCameras({
           null;
         return attribution ? <p className={styles.pageCredit}>{attribution}</p> : null;
       })()}
+      <p className={styles.pageCredit}>
+        <a
+          href={CLOSED_SNOW_ORIGIN}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => recordAction("external_link_click", "api:mcp")}
+          className={styles.creditLink}
+        >
+          API &amp; MCP
+        </a>
+        {" · Personal use only"}
+      </p>
       <FeedbackForm recordAction={recordAction} context={{ mode, filters: filterSummary }} />
       {!focusResort && hasDistinctNow && (
         <nav className={styles.dock} aria-label="All stake cameras">

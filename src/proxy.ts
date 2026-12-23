@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { linkHeaderValue, prefersMarkdown } from "@/lib/agent-ready";
+import { linkHeaderValue, normalizeAgentPathname, prefersMarkdown } from "@/lib/agent-ready";
 import { CLOSED_SNOW_ORIGIN } from "@/lib/closed-snow";
 
 export function proxy(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
-  if (pathname !== "/" && pathname !== "/closed-snow") {
+  const pathname = normalizeAgentPathname(request.nextUrl.pathname);
+  if (!pathname) {
     return NextResponse.next();
   }
 
@@ -20,7 +20,7 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next();
   response.headers.set("Link", linkHeaderValue(pathname));
-  if (pathname === "/closed-snow") {
+  if (pathname.startsWith("/closed-snow")) {
     response.headers.append("Link", `<${CLOSED_SNOW_ORIGIN}>; rel=preconnect; crossorigin`);
   }
   response.headers.append("Vary", "Accept");
@@ -28,5 +28,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/closed-snow"],
+  matcher: ["/", "/closed-snow", "/closed-snow/:resort"],
 };
