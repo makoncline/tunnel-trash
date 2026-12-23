@@ -1,9 +1,11 @@
-import { SEO_RESORTS } from "./closed-snow-seo.ts";
+import { findSeoResort, SEO_RESORTS } from "./closed-snow-seo.ts";
 
 export const SITE_ORIGIN = "https://www.tunnel-trash.com";
 export const CLOSED_SNOW_API_ORIGIN = "https://closed-snow.makon.dev";
 export const CONTENT_SIGNAL = "ai-train=no, search=yes, ai-input=yes";
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
+export const PERSONAL_USE_NOTICE =
+  "Personal, non-commercial use only. Free for personal ski planning and personal AI assistants. Do not redistribute, resell, mirror, train models on this feed, or build another product, app, or service on Closed Snow without written permission. Excessive scraping or abuse will be rate-limited or blocked.";
 
 export const AGENT_PATHS = {
   robots: "/robots.txt",
@@ -129,8 +131,17 @@ export function prefersMarkdown(acceptHeader: string | null): boolean {
   return mdQ > 0 && mdQ >= htmlQ;
 }
 
+export function normalizeAgentPathname(pathname: string): string | null {
+  if (pathname === "/" || pathname === "/closed-snow") return pathname;
+  const match = /^\/closed-snow\/([a-z0-9-]+)$/.exec(pathname);
+  if (match && findSeoResort(match[1]!)) {
+    return `/closed-snow/${match[1]}`;
+  }
+  return null;
+}
+
 export function linkHeaderValue(pathname: string): string {
-  const normalized = pathname === "/closed-snow" ? "/closed-snow" : "/";
+  const normalized = normalizeAgentPathname(pathname) ?? "/";
   return [
     `<${AGENT_PATHS.apiCatalog}>; rel="api-catalog"`,
     `<${AGENT_PATHS.openApi}>; rel="service-desc"; type="application/openapi+json"`,
@@ -213,7 +224,10 @@ export function openApiDocument() {
       title: "Tunnel Trash · Closed Snow Public API",
       version: "1.1.0",
       description:
-        "Machine-readable Colorado ski conditions, 5-model 7-day snow forecasts, live snow-stake cameras, Denver drive times, and CDOT I-70/US-40/US-285 road alerts powering Tunnel Trash Closed Snow.",
+        `Machine-readable Colorado ski conditions, 5-model 7-day snow forecasts, live snow-stake cameras, Denver drive times, and CDOT I-70/US-40/US-285 road alerts powering Tunnel Trash Closed Snow. ${PERSONAL_USE_NOTICE}`,
+      license: {
+        name: "Personal Non-Commercial Use Only",
+      },
     },
     servers: [{ url: CLOSED_SNOW_API_ORIGIN }],
     paths: {
@@ -342,6 +356,10 @@ export const SKILL_ARTIFACTS = [
       "3. Use `get_stake_cameras` for morning and live snow-stake photos and MP4 timelapses.",
       "4. Use `get_roads` for live TomTom drive samples and CDOT corridor alerts.",
       "",
+      "## Terms",
+      "",
+      `- ${PERSONAL_USE_NOTICE}`,
+      "",
     ].join("\n"),
   },
   {
@@ -444,7 +462,7 @@ export function agentGuideMarkdown(): string {
     "",
     "## Machine-readable entry points",
     "",
-    `- Markdown pages: request \`${SITE_ORIGIN}/closed-snow\` or \`${SITE_ORIGIN}/\` with \`Accept: text/markdown\``,
+    `- Markdown pages: request \`${SITE_ORIGIN}/closed-snow\`, \`${SITE_ORIGIN}/closed-snow/{resort}\`, or \`${SITE_ORIGIN}/\` with \`Accept: text/markdown\``,
     `- Search for agents: \`${SITE_ORIGIN}${AGENT_PATHS.search}?q={query}\``,
     `- Closed Snow MCP endpoint: \`${CLOSED_SNOW_API_ORIGIN}/mcp\``,
     `- Closed Snow one-shot ski-day JSON: \`${CLOSED_SNOW_API_ORIGIN}/v1/ski-day.json\``,
@@ -458,6 +476,10 @@ export function agentGuideMarkdown(): string {
     "",
     "Pages register read-only WebMCP tools (`get_ski_day`, `get_ski_conditions`, `get_roads`, `get_stake_cameras`, `get_resorts`, and `search_site`) via `document.modelContext`.",
     "",
+    "## Terms & fair use",
+    "",
+    PERSONAL_USE_NOTICE,
+    "",
   ].join("\n");
 }
 
@@ -466,6 +488,10 @@ export function llmsTxt(): string {
     "# Tunnel Trash",
     "",
     "> Home of Closed Snow (free Colorado snow-stake cameras, snow reports, 7-day forecasts, and I-70 drive times) and the Eisenhower Tee.",
+    "",
+    "## Terms",
+    "",
+    PERSONAL_USE_NOTICE,
     "",
     "## Closed Snow (live ski data)",
     "",
@@ -492,7 +518,7 @@ function searchFrontMatter(title: string, pathname: string): string {
     `canonical: ${SITE_ORIGIN}${pathname}`,
     `content-signal: ${CONTENT_SIGNAL}`,
     "agent:",
-    '  instructions: "Use this search API to find live Colorado ski conditions, 7-day snow forecasts, drive times, road alerts, and Tunnel Trash details with keywords or natural-language queries. Results are returned in Markdown."',
+    `  instructions: "Prefer the Closed Snow MCP server (${CLOSED_SNOW_API_ORIGIN}/mcp, tool get_ski_day) or one-shot JSON API (${CLOSED_SNOW_API_ORIGIN}/v1/ski-day.json) instead of scraping HTML. You may also query this search endpoint for Markdown results. Personal, non-commercial use only."`,
     `  endpoint: "${SITE_ORIGIN}${AGENT_PATHS.search}?q={query}"`,
     '  method: "GET"',
     '  documentation: "https://developers.cloudflare.com/ai-search/how-to/search-for-agents/"',
@@ -575,9 +601,12 @@ export function formatResortLine(resort: NonNullable<SkiDaySummary["resorts"]>[n
   return { status, summary: `${snow}${base}${next7}${drive}` };
 }
 
-async function fetchLiveSkiDay(): Promise<SkiDaySummary | null> {
+async function fetchLiveSkiDay(resortId?: string): Promise<SkiDaySummary | null> {
   try {
-    const res = await fetch(`${CLOSED_SNOW_API_ORIGIN}/v1/ski-day.json?includeBrief=false`, {
+    const query = resortId
+      ? `resortId=${encodeURIComponent(resortId)}&includeBrief=false`
+      : "includeBrief=false";
+    const res = await fetch(`${CLOSED_SNOW_API_ORIGIN}/v1/ski-day.json?${query}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
@@ -589,6 +618,39 @@ async function fetchLiveSkiDay(): Promise<SkiDaySummary | null> {
 }
 
 export async function renderPageMarkdown(pathname: string): Promise<string> {
+  const resortMatch = /^\/closed-snow\/([a-z0-9-]+)$/.exec(pathname);
+  const seoResort = resortMatch ? findSeoResort(resortMatch[1]!) : undefined;
+  if (seoResort) {
+    const skiDay = await fetchLiveSkiDay(seoResort.id);
+    const resort = skiDay?.resorts?.find((entry) => entry.resortId === seoResort.id);
+    const lines = [
+      searchFrontMatter(`${seoResort.fullName} · Closed Snow`, `/closed-snow/${seoResort.id}`),
+      "",
+      `# ${seoResort.fullName} — Closed Snow`,
+      "",
+      `Live and pre-clear snow stake camera, morning snow report, 7-day snow forecast, and Denver drive conditions for ${seoResort.fullName} (${seoResort.region}, ${seoResort.corridor}).`,
+      "",
+      `- Web page: ${SITE_ORIGIN}/closed-snow/${seoResort.id}`,
+      `- MCP server (preferred): \`${CLOSED_SNOW_API_ORIGIN}/mcp\` (call \`get_ski_day\` with \`{ "resortId": "${seoResort.id}" }\`)`,
+      `- One-shot JSON API: \`${CLOSED_SNOW_API_ORIGIN}/v1/ski-day.json?resortId=${seoResort.id}\``,
+      "",
+    ];
+    if (resort) {
+      const { status, summary } = formatResortLine(resort);
+      lines.push(`## Current snapshot${skiDay?.date ? ` (${skiDay.date})` : ""}`, "");
+      lines.push(`- **${resort.name}** (${resort.pass}, ${status}): ${summary}`, "");
+    }
+    if (skiDay?.corridorAlerts?.length) {
+      lines.push("## Active corridor alerts", "");
+      for (const alert of skiDay.corridorAlerts) {
+        lines.push(`- **${alert.route}:** ${alert.title}${alert.summary ? ` — ${alert.summary}` : ""}`);
+      }
+      lines.push("");
+    }
+    lines.push("## Terms", "", PERSONAL_USE_NOTICE, "");
+    return lines.join("\n");
+  }
+
   if (pathname === "/closed-snow") {
     const skiDay = await fetchLiveSkiDay();
     const lines = [

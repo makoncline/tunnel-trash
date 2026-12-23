@@ -9,6 +9,7 @@ import {
   linkHeaderValue,
   llmsTxt,
   mcpServerCard,
+  normalizeAgentPathname,
   openApiDocument,
   poppyDocument,
   renderPageMarkdown,
@@ -92,7 +93,7 @@ export async function GET(
   }
   if (key === "markdown") {
     const rawPath = request.nextUrl.searchParams.get("path") ?? "/";
-    const pathname = rawPath === "/closed-snow" ? "/closed-snow" : "/";
+    const pathname = normalizeAgentPathname(rawPath) ?? "/";
     const body = await renderPageMarkdown(pathname);
     return markdownResponse(body, "public, max-age=60, s-maxage=300", {
       Vary: "Accept",

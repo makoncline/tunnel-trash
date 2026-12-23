@@ -3,18 +3,22 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import {
   SKILL_ARTIFACTS,
+  agentGuideMarkdown,
   agentSkillsIndex,
   aiCatalogDocument,
   apiCatalogDocument,
   formatResortLine,
   linkHeaderValue,
+  llmsTxt,
   mcpServerCard,
+  normalizeAgentPathname,
   openApiDocument,
   poppyDocument,
   prefersMarkdown,
   robotsTxt,
   sitemapXml,
 } from "../src/lib/agent-ready.ts";
+import { agentMetadata } from "../src/lib/site-metadata.ts";
 
 test("agent-ready manifests satisfy robots, sitemap, Link, API catalog, MCP card, skills, ARD, and Poppy specs", async () => {
   const robots = robotsTxt();
@@ -90,4 +94,23 @@ test("agent-ready manifests satisfy robots, sitemap, Link, API catalog, MCP card
   });
   assert.equal(abasin.status, "open");
   assert.match(abasin.summary, /^24h 3″, base 18″$/);
+
+  // Per-resort agent path normalization & Link headers
+  assert.equal(normalizeAgentPathname("/"), "/");
+  assert.equal(normalizeAgentPathname("/closed-snow"), "/closed-snow");
+  assert.equal(normalizeAgentPathname("/closed-snow/vail"), "/closed-snow/vail");
+  assert.equal(normalizeAgentPathname("/closed-snow/unknown-resort"), null);
+  assert.match(
+    linkHeaderValue("/closed-snow/vail"),
+    /<https:\/\/www\.tunnel-trash\.com\/closed-snow\/vail>; rel="alternate"; type="text\/markdown"/,
+  );
+
+  // Personal-use-only terms & MCP/API steering
+  assert.match(agentMetadata["agent:instructions"], /closed-snow\.makon\.dev\/mcp/);
+  assert.match(agentMetadata["agent:instructions"], /v1\/ski-day\.json/);
+  assert.match(agentMetadata["agent:instructions"], /Personal, non-commercial use only/i);
+  assert.equal(openapi.info.license.name, "Personal Non-Commercial Use Only");
+  assert.match(agentGuideMarkdown(), /Personal, non-commercial use only/i);
+  assert.match(llmsTxt(), /Personal, non-commercial use only/i);
+  assert.match(SKILL_ARTIFACTS[0].text, /Personal, non-commercial use only/i);
 });
