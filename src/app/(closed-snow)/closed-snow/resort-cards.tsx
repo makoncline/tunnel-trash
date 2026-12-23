@@ -5,9 +5,11 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type UIEvent 
 import {
   AlertTriangle,
   Car,
+  Check,
   Maximize2,
   Pin,
   Play,
+  Share,
   Square,
 } from "lucide-react";
 import {
@@ -24,7 +26,6 @@ import {
   reportedSnowForDay,
   reportOf,
   reportStake,
-  snowBandLabel,
   stakeContradictsReport,
   stakeShowsUnreportedSnow,
   upcomingForecastWindow,
@@ -58,6 +59,7 @@ import type { SkiDay } from "@/lib/closed-snow-weather";
 import type { ForecastDay, ForecastFeed, ResortForecast } from "@/lib/closed-snow-forecast";
 import { comparePinnedFirst } from "@/lib/closed-snow-pins";
 import { listCameraClips, pickDefaultClip } from "@/lib/closed-snow-cameras";
+import { buildResortShareData, triggerShare } from "@/lib/closed-snow-share";
 import type { CameraMode, ResortFilters } from "@/lib/closed-snow-preferences";
 import viewer from "./snow.module.css";
 import styles from "./resort-cards.module.css";
@@ -325,6 +327,24 @@ function StakeMedia({
   now: number;
   recordAction: RecordAnalyticsAction;
 }) {
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
+  async function handleShare(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    const outcome = await triggerShare(buildResortShareData({ resortId, name }));
+    if (outcome === "shared" || outcome === "copied") {
+      recordAction("share_click", `${resortId}:card`);
+    }
+    if (outcome === "copied") {
+      setCopied(true);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    }
+  }
   const distinctNow =
     !!nowView && (!morningView || !isSameCapture(morningView.camera, nowView.camera));
   const activeView = activeMode === "now" ? nowView : morningView;
@@ -370,8 +390,6 @@ function StakeMedia({
   const stale = isStale(activeView.camera, now);
   const morningStale = morningView ? isStale(morningView.camera, now) : false;
   const nowStale = nowView ? isStale(nowView.camera, now) : false;
-  const matchedBand = matchingSnowBand(activeView.camera);
-  const band = matchedBand && matchedBand.band !== "uncertain" ? matchedBand : null;
 
   return (
     <div className={styles.media}>
@@ -392,7 +410,7 @@ function StakeMedia({
             button,
           )
         }
-        label={`Enlarge ${name} stake, ${activeView.title}. ${cameraStamp(activeView.camera)}.${band ? ` Snow assessment: ${snowBandLabel(band.band)}.` : ""}`}
+        label={`Enlarge ${name} stake, ${activeView.title}. ${cameraStamp(activeView.camera)}.`}
       />
       <div className={styles.overlayControls}>
         {morningView && nowView && distinctNow ? (
@@ -437,16 +455,10 @@ function StakeMedia({
             {stale ? " · Stale" : ""}
           </span>
         )}
-        {band && <span className={styles.band}>{snowBandLabel(band.band)}</span>}
-        {showHoldHint && activeView.camera.clearedReference && (
-          <span className={styles.holdHint} aria-hidden="true">
-            Hold for clear
-          </span>
-        )}
         {primaryClip && (
           <button
             type="button"
-            className={`${styles.clipPill} ${styles.clipBottomRight}`}
+            className={`${styles.clipPill} ${styles.clipTopRight}`}
             aria-label={`Play ${name} timelapse`}
             onPointerEnter={() => preloadClip(primaryClip)}
             onTouchStart={() => preloadClip(primaryClip)}
@@ -460,6 +472,25 @@ function StakeMedia({
             <span>Timelapse</span>
           </button>
         )}
+        {showHoldHint && activeView.camera.clearedReference && (
+          <span className={styles.holdHint} aria-hidden="true">
+            Hold for clear
+          </span>
+        )}
+        <button
+          type="button"
+          className={styles.shareButton}
+          data-copied={copied ? "true" : undefined}
+          aria-label={copied ? `${name} link copied` : `Share ${name} snow stake`}
+          title={copied ? "Link copied" : `Share ${name} snow stake`}
+          onClick={handleShare}
+        >
+          {copied ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <Share size={14} aria-hidden="true" />
+          )}
+        </button>
       </div>
     </div>
   );

@@ -85,7 +85,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     manifest: "/closed-snow.webmanifest?v=3",
     openGraph: {
-      title: meta.title,
+      title: meta.ogTitle,
       description: meta.description,
       url: meta.canonical,
       siteName: "Tunnel Trash",
@@ -101,7 +101,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title: meta.title,
+      title: meta.ogTitle,
       description: meta.description,
       images: [meta.imageUrl],
     },

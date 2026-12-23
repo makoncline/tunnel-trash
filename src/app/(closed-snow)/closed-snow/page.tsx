@@ -7,6 +7,7 @@ import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
 import { loadResortsMeta } from "@/lib/closed-snow-resorts";
 import {
   CLOSED_SNOW_INDEX_DESCRIPTION,
+  CLOSED_SNOW_INDEX_OG_TITLE,
   CLOSED_SNOW_INDEX_TITLE,
   closedSnowIndexJsonLd,
   shareCardOgUrl,
@@ -56,7 +57,7 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: CLOSED_SNOW_INDEX_TITLE,
+    title: CLOSED_SNOW_INDEX_OG_TITLE,
     description: CLOSED_SNOW_INDEX_DESCRIPTION,
     url: "/closed-snow",
     siteName: "Tunnel Trash",
@@ -72,7 +73,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: CLOSED_SNOW_INDEX_TITLE,
+    title: CLOSED_SNOW_INDEX_OG_TITLE,
     description: CLOSED_SNOW_INDEX_DESCRIPTION,
     images: [shareCardOgUrl("all")],
   },

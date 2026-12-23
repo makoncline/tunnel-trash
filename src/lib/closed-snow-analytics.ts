@@ -26,6 +26,7 @@ const actionKinds = [
   "external_link_click",
   "feedback_open",
   "feedback_submit",
+  "share_click",
 ] as const;
 type ActionKind = (typeof actionKinds)[number];
 type Action = { kind: ActionKind; target?: string };
