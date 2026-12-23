@@ -8,6 +8,7 @@ import {
   denverDateString,
   reportedSnowByDate,
   reportedSnowForDay,
+  reportOf,
 } from "@/lib/closed-snow-display";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import type { ResortForecast } from "@/lib/closed-snow-forecast";
@@ -228,7 +229,7 @@ function MoreDetails({
   const todayDate = denverDateString(now);
   const reportedDays = reportedSnowByDate(resort, todayDate, morningCamera);
   const report = resort.report.data;
-  const saved = resort.report.status !== "current";
+  const saved = reportOf(resort, todayDate) === null;
   const snowpack = resort.snowpack.data;
   const percent =
     resort.snowpack.freshness.normal === "current"

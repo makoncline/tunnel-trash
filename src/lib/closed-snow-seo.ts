@@ -1,5 +1,5 @@
 import type { Camera, Depth, ResortConditions } from "./closed-snow.ts";
-import { CLOSED_SNOW_ORIGIN, freshSnowOf } from "./closed-snow-display.ts";
+import { CLOSED_SNOW_ORIGIN, denverDateString, morningHeroSnowOf, reportOf } from "./closed-snow-display.ts";
 import type { ResortRoadEntry } from "./closed-snow-roads.ts";
 
 export const CLOSED_SNOW_SITE_ORIGIN = "https://www.tunnel-trash.com";
@@ -188,21 +188,39 @@ export function closedSnowResortSeoMeta({
   resort,
   condition,
   road,
+  now = Date.now(),
 }: {
   resort: SeoResort;
   condition: ResortConditions | null;
   morningCamera?: Camera | null;
   road: ResortRoadEntry | null;
+  now?: number;
 }) {
   const title = `${resort.fullName} Snow Stake Cam & Morning Snow Report — Closed Snow`;
   const parts: string[] = [];
-  const report = condition?.report.status === "current" ? condition.report.data : null;
-  const fresh = condition ? freshSnowOf(condition) : null;
-  const freshText = formatDepthPlain(fresh);
+  const todayDate = denverDateString(now);
+  const report = condition ? reportOf(condition, todayDate) : null;
+  const hero = condition ? morningHeroSnowOf(condition, todayDate) : null;
+  const heroText = formatDepthPlain(hero?.depth);
+  const snow24Text = formatDepthPlain(report?.snow24);
   const baseText = formatDepthPlain(report?.base);
   const status = condition?.operatingStatus.value;
 
-  if (freshText) parts.push(`${freshText} fresh snow`);
+  if (heroText && hero) {
+    if (hero.kind === "24h-only") {
+      parts.push(`${heroText} in 24h`);
+    } else if (
+      snow24Text &&
+      report?.snow24 &&
+      hero.depth &&
+      report.snow24.max > 0 &&
+      (report.snow24.min !== hero.depth.min || report.snow24.max !== hero.depth.max)
+    ) {
+      parts.push(`${heroText} overnight (${snow24Text} in 24h)`);
+    } else {
+      parts.push(`${heroText} overnight`);
+    }
+  }
   if (baseText) parts.push(`${baseText} base`);
   if (status === "open") parts.push("Open");
   else if (status === "closed") parts.push("Closed");

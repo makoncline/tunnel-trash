@@ -145,6 +145,7 @@ test("per-resort SEO metadata and JSON-LD use live snow totals, drive time, and 
         alerts: [],
       },
     },
+    now: Date.parse("2026-12-05T15:00:00.000Z"),
   });
 
   assert.equal(
@@ -153,13 +154,67 @@ test("per-resort SEO metadata and JSON-LD use live snow totals, drive time, and 
   );
   assert.equal(meta.ogTitle, "Monarch — Closed Snow");
   assert.equal(meta.canonical, "/closed-snow/monarch");
-  assert.match(meta.description, /4" fresh snow/);
+  assert.match(meta.description, /3" overnight \(4" in 24h\)/);
   assert.match(meta.description, /22" base/);
   assert.match(meta.description, /Open/);
   assert.match(meta.description, /2h 45m from Denver/);
   assert.equal(meta.imageUrl, shareCardOgUrl("monarch"));
   assert.match(meta.imageUrl, /\/v1\/og\/monarch\.jpg$/);
   assert.match(shareCardOgUrl("all"), /\/v1\/og\/all\.jpg$/);
+
+  // Midnight rollover: cached Dec 5 report is stale on Dec 6 and omitted from description
+  const afterMidnight = closedSnowResortSeoMeta({
+    resort: monarch,
+    condition: {
+      resortId: "monarch",
+      name: "Monarch",
+      reportUrl: "https://skimonarch.com/conditions/",
+      overnightLabel: "Overnight",
+      skiDay: { date: "2026-12-05" },
+      operatingStatus: {
+        value: "open",
+        source: "https://skimonarch.com/conditions/",
+        reportedAt: "2026-12-05T12:30:00.000Z",
+        field: "open-count",
+      },
+      season: {
+        status: "open",
+        checkedAt: "2026-12-05T12:30:00.000Z",
+        source: "https://skimonarch.com/conditions/",
+      },
+      report: {
+        status: "current",
+        data: {
+          reportedAt: "2026-12-05T12:30:00.000Z",
+          location: "Resort",
+          overnight: { min: 0, max: 0 },
+          snow24: { min: 4, max: 4 },
+          snow48: null,
+          snow7: null,
+          base: { min: 22, max: 22 },
+        },
+        lastAttemptAt: "2026-12-05T12:35:00.000Z",
+        error: null,
+      },
+      snowpack: {
+        data: {
+          sourceUrl: "https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=701&state=CO",
+          station: { name: "Porphyry Creek", triplet: "701:CO:SNTL", elevationFeet: 10760 },
+          context: { distanceMiles: 5, caveat: "Nearby station" },
+          swe: null,
+          stationDepth: null,
+          percentOfNormal: null,
+        },
+        freshness: { normal: "unavailable" },
+      },
+      summary: { text: "" },
+      periods: [],
+      history: [],
+    },
+    road: null,
+    now: Date.parse("2026-12-06T08:00:00.000Z"),
+  });
+  assert.doesNotMatch(afterMidnight.description, /overnight|in 24h|base/);
 
   const jsonLd = closedSnowResortJsonLd({
     resort: monarch,

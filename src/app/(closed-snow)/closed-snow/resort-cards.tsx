@@ -7,6 +7,7 @@ import {
   Car,
   Check,
   Maximize2,
+  Moon,
   Pin,
   Play,
   Share,
@@ -15,19 +16,21 @@ import {
 import {
   assetUrl,
   denverDateString,
-  freshLabelOf,
   freshSnowOf,
   freshSnowRank,
   hasStakeSnow,
   isSameCapture,
+  last5DaysOf,
+  last5TotalOf,
   matchingSnowBand,
+  morningHeroSnowOf,
   openTrailPercent,
   reportedSnowByDate,
-  reportedSnowForDay,
   reportOf,
   reportStake,
   stakeContradictsReport,
   stakeShowsUnreportedSnow,
+  sumReportedSnow,
   upcomingForecastWindow,
   type Conditions,
   type Feed,
@@ -117,11 +120,22 @@ function currentView(resortId: string, current: Feed): View | null {
 function cameraStamp(camera: Camera) {
   return `${camera.timeBasis === "unknown" ? "Fetched " : ""}${stamp(camera.capturedAt)}`;
 }
-function hasNewSnow(resort: ResortConditions, morningView: View | null): boolean {
-  const fresh = freshSnowOf(resort);
+function hasNewSnow(
+  resort: ResortConditions,
+  morningView: View | null,
+  todayDate: string,
+): boolean {
+  const hero = morningHeroSnowOf(resort, todayDate);
   const verdictStake = reportStake(resort, morningView?.camera);
-  if (stakeContradictsReport(fresh, verdictStake, reportOf(resort)?.overnight)) return false;
-  if (fresh) return fresh.max > 0;
+  if (
+    stakeContradictsReport(
+      hero.depth,
+      verdictStake,
+      reportOf(resort, todayDate)?.overnight,
+    )
+  )
+    return false;
+  if (hero.depth) return hero.depth.max > 0;
   const band = matchingSnowBand(morningView?.camera)?.band;
   return hasStakeSnow(band);
 }
@@ -773,11 +787,13 @@ function DayButton({
   day,
   reported,
   scale,
+  isToday = false,
   onOpen,
 }: {
   day: Day;
   reported: ReportedSnowDay;
   scale: number;
+  isToday?: boolean;
   onOpen: (button: HTMLButtonElement) => void;
 }) {
   const weekday = new Date(`${day.date}T12:00:00Z`).getUTCDay();
@@ -787,10 +803,11 @@ function DayButton({
   return (
     <button
       type="button"
-      className={`${styles.day}${weekday === 0 || weekday === 6 ? ` ${styles.weekend}` : ""}`}
+      className={`${styles.day}${weekday === 0 || weekday === 6 ? ` ${styles.weekend}` : ""}${isToday ? ` ${styles.today}` : ""}`}
       data-day={day.date}
-      title={`${missingInches(snow)} · ${longDate(day.date)} · reported 24h${bare ? " · stake looked bare" : ""}`}
-      aria-label={`${longDate(day.date)} · ${missingInches(snow)} reported in 24 hours${bare ? " (stake looked bare)" : ""}. ${day.stake ? "Open saved morning image." : "No saved morning image."}`}
+      data-today={isToday ? "true" : undefined}
+      title={`${missingInches(snow)} · ${longDate(day.date)}${isToday ? " (today)" : ""} · reported 24h${bare ? " · stake looked bare" : ""}`}
+      aria-label={`${longDate(day.date)}${isToday ? " (today)" : ""} · ${missingInches(snow)} reported in 24 hours${bare ? " (stake looked bare)" : ""}. ${day.stake ? "Open saved morning image." : "No saved morning image."}`}
       onClick={(event) => onOpen(event.currentTarget)}
     >
       <span className={styles.track} aria-hidden="true">
@@ -827,9 +844,6 @@ function DayButton({
     </button>
   );
 }
-
-const formatPeriodLabel = (label: string) =>
-  label.replace(/^prev\s+(\d+)$/i, "Prior $1 days");
 
 const forecastCardBarMaxPx = 12;
 
@@ -981,7 +995,9 @@ function ResortCard({
     (node: HTMLDivElement | null) => registerTimeline(resort.resortId, node),
     [registerTimeline, resort.resortId],
   );
-  const report = reportOf(resort);
+  const today = resort.history.at(-1)!;
+  const todayDate = denverDateString(now);
+  const report = reportOf(resort, todayDate);
   const status = resort.operatingStatus.value;
   const trails = resort.operatingStatus.trails;
   const openPct = status === "open" ? openTrailPercent(trails) : null;
@@ -995,25 +1011,30 @@ function ResortCard({
     status === "open" && lifts && lifts.open > 0
       ? `${lifts.open}/${lifts.total} lifts`
       : null;
-  const period = resort.periods[0];
-  const today = resort.history.at(-1)!;
-  const todayDate = denverDateString(now);
   const reportedDays = reportedSnowByDate(resort, todayDate, morningView?.camera);
+  const last5Entries = last5DaysOf(resort, todayDate, morningView?.camera);
+  const last5Total = sumReportedSnow(last5Entries.map((entry) => entry.reported));
   const { days: forecastDays, total: forecastTotal } = upcomingForecastWindow(
     resortForecast,
     todayDate,
     7,
   );
-  const fresh = freshSnowOf(resort);
-  const freshLabel = freshLabelOf(resort);
+  const heroSnow = morningHeroSnowOf(resort, todayDate);
+  const fresh = heroSnow.depth;
+  const freshLabel = heroSnow.windowLabel;
   const verdictStake = reportStake(resort, morningView?.camera);
   const stakeBare =
     reportedDays.get(todayDate)?.stakeBare ??
     stakeContradictsReport(fresh, verdictStake, report?.overnight);
-  const stakeSnow = stakeShowsUnreportedSnow(fresh, verdictStake);
+  const stakeSnow = stakeShowsUnreportedSnow(
+    freshSnowOf(resort, todayDate),
+    verdictStake,
+  );
+  const showHeroLabel = !stakeBare && !stakeSnow && heroSnow.kind !== "missing";
   const reportedAt = resort.report.data?.reportedAt ?? null;
+  const reportIsCurrent = report !== null;
   const reportStatus =
-    resort.report.status === "stale" && resort.report.data
+    !reportIsCurrent && resort.report.data
       ? "Saved report"
       : stakeBare
         ? "Reported, stake looks bare"
@@ -1141,23 +1162,24 @@ function ResortCard({
               className={`${styles.timeline}${forecastDays.length > 0 ? ` ${styles.primaryPane}` : ""}`}
             >
               <div className={styles.plot}>
-                {period && (
-                  <div className={styles.period}>
-                    <span>{formatPeriodLabel(period.label)}</span>{" "}
-                    <span
-                      className={period.snow24 ? styles.total : styles.incomplete}
-                    >
-                      {period.snow24 ? inches(period.snow24) : "—"}
-                    </span>
-                  </div>
-                )}
-                {resort.history.slice(0, -1).map((day) => (
+                <div className={styles.period}>
+                  <span>{`Last ${last5Entries.length} days`}</span>{" "}
+                  <span
+                    className={last5Total ? styles.total : styles.incomplete}
+                  >
+                    {last5Total ? inches(last5Total) : "—"}
+                  </span>
+                </div>
+                {last5Entries.map(({ day, reported, isToday, inHistory }) => (
                   <DayButton
                     key={day.date}
                     day={day}
-                    reported={reportedDays.get(day.date) ?? reportedSnowForDay(resort, day, todayDate, morningView?.camera)}
+                    reported={reported}
                     scale={scale}
-                    onOpen={(button) => openDay(day, button)}
+                    isToday={isToday}
+                    onOpen={(button) =>
+                      inHistory ? openDay(day, button) : openMore(button)
+                    }
                   />
                 ))}
               </div>
@@ -1165,11 +1187,30 @@ function ResortCard({
                 type="button"
                 className={styles.hero}
                 data-new-snow={
-                  resort.report.status === "current" && !stakeBare && (fresh?.max ?? 0) > 0
+                  reportIsCurrent && !stakeBare && (fresh?.max ?? 0) > 0
                 }
-                aria-label={`${freshLabel} ${inches(fresh)}. ${reportStatus}. ${stamp(reportedAt)}. ${today.stake ? "Open saved morning image." : "No saved morning image."}`}
+                data-has-label={showHeroLabel ? "true" : undefined}
+                aria-label={`${freshLabel} ${inches(fresh)}${heroSnow.kind === "24h-only" ? " (24h only)" : ""}. ${reportStatus}. ${stamp(reportedAt)}. ${today.stake ? "Open saved morning image." : "No saved morning image."}`}
                 onClick={(event) => openDay(today, event.currentTarget)}
               >
+                {showHeroLabel && (
+                  <span className={styles.heroLabel}>
+                    {heroSnow.kind === "overnight" ? (
+                      <>
+                        <Moon
+                          size={10}
+                          strokeWidth={2.25}
+                          fill="currentColor"
+                          className={styles.heroMoon}
+                          aria-hidden="true"
+                        />
+                        <span>Overnight</span>
+                      </>
+                    ) : (
+                      <span>24h only</span>
+                    )}
+                  </span>
+                )}
                 <span
                   className={`${styles.fresh}${fresh ? "" : ` ${styles.muted}`}${stakeBare ? ` ${styles.contradicted}` : ""}${inches(fresh).includes("–") ? ` ${styles.range2}` : ""}`}
                 >
@@ -1178,11 +1219,7 @@ function ResortCard({
                 {reportedAt && (
                   <time
                     dateTime={reportedAt}
-                    className={
-                      resort.report.status !== "current"
-                        ? styles.warning
-                        : undefined
-                    }
+                    className={!reportIsCurrent ? styles.warning : undefined}
                   >
                     {shortStamp(reportedAt, now)}
                     {fresh && !stakeBare && !stakeSnow ? " ✓" : ""}
@@ -1389,21 +1426,25 @@ export function ResortCards({
   const dialogOpen = !!dialogResort && (dialog?.date === null || !!dialogDay);
   const reference = current.entries.find((camera) => camera.cameraId === dialogResort?.resortId)?.clearedReference
     ?? morning.entries.find((camera) => camera.cameraId === dialogResort?.resortId)?.clearedReference;
+  const todayDate = denverDateString(now);
   const order = morning.entries.map((entry) => entry.cameraId);
   const position = (id: string) =>
     order.includes(id) ? order.indexOf(id) : 99;
   const reportedFresh = (resort: ResortConditions) =>
-    freshSnowOf(resort)?.max ?? -1;
+    morningHeroSnowOf(resort, todayDate).depth?.max ?? -1;
+  const reported24h = (resort: ResortConditions) =>
+    freshSnowOf(resort, todayDate)?.max ?? -1;
   const freshRank = (resort: ResortConditions) =>
     freshSnowRank(
-      freshSnowOf(resort),
+      morningHeroSnowOf(resort, todayDate).depth,
       reportStake(resort, leadView(resort, morning)?.camera),
-      reportOf(resort)?.overnight,
+      reportOf(resort, todayDate)?.overnight,
     );
   const week = (resort: ResortConditions) =>
-    resort.periods[0]?.snow24?.max ?? reportOf(resort)?.snow7?.max ?? -1;
+    last5TotalOf(resort, todayDate, leadView(resort, morning)?.camera)?.max ??
+    -1;
   const baseDepth = (resort: ResortConditions) =>
-    reportOf(resort)?.base?.max ?? -1;
+    reportOf(resort, todayDate)?.base?.max ?? -1;
   const roadById = new Map(
     (roads?.resorts ?? []).map((entry) => [entry.resortId, entry]),
   );
@@ -1423,7 +1464,8 @@ export function ResortCards({
     resortsMeta,
     roads,
     pinned: pinnedSet,
-    hasNewSnow: (resort) => hasNewSnow(resort, leadView(resort, morning)),
+    hasNewSnow: (resort) =>
+      hasNewSnow(resort, leadView(resort, morning), todayDate),
   });
   const farNames = hiddenFarResorts
     .map(({ resortId, name }) =>
@@ -1460,11 +1502,11 @@ export function ResortCards({
     }
     return (
       freshRank(b) - freshRank(a) ||
+      reported24h(b) - reported24h(a) ||
       week(b) - week(a) ||
       position(a.resortId) - position(b.resortId)
     );
   });
-  const todayDate = denverDateString(now);
 
   useEffect(() => {
     if (!warmOffscreen) return;
@@ -1511,14 +1553,12 @@ export function ResortCards({
     Math.ceil(
       Math.max(
         0,
-        ...conditions.entries.flatMap((resort) =>
-          resort.history
-            .slice(0, -1)
-            .map(
-              (day) =>
-                reportedSnowForDay(resort, day, todayDate).trustedDepth?.max ?? 0,
-            ),
-        ),
+        ...conditions.entries.flatMap((resort) => {
+          const morningCamera = leadView(resort, morning)?.camera;
+          return last5DaysOf(resort, todayDate, morningCamera).map(
+            ({ reported }) => reported.trustedDepth?.max ?? 0,
+          );
+        }),
       ),
     ),
   );
