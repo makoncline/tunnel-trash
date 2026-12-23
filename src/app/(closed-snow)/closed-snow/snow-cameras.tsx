@@ -676,21 +676,6 @@ export function SnowCameras({
     }
   }
 
-  const isOvernightRollover =
-    headingRawDate !== null && headingRawDate > denverDateString(checkedAt);
-  const openSeasonResorts = reportsAvailable
-    ? resorts.entries.filter(
-        (entry) =>
-          entry.season.status === "open" || entry.operatingStatus.value === "open",
-      )
-    : [];
-  const reportedOpenCount = openSeasonResorts.filter(
-    (entry) => entry.report.status === "current",
-  ).length;
-  const showMorningProgress =
-    !isOvernightRollover &&
-    openSeasonResorts.length > 0 &&
-    reportedOpenCount < openSeasonResorts.length;
   const reportAgeMinutes = Math.max(0, Math.floor((checkedAt - reportBuiltAt) / 60_000));
   const refreshLabel = browserTime === null && reportsAvailable
     ? `Updated ${shortClock(reportBuiltAt)}`
@@ -700,9 +685,7 @@ export function SnowCameras({
   if (updatingFromCache) {
     freshMetaLabel = "Updating…";
   } else if (freshness === "fresh") {
-    freshMetaLabel = showMorningProgress
-      ? `${reportedOpenCount}/${openSeasonResorts.length} open reported · ${refreshLabel}`
-      : refreshLabel;
+    freshMetaLabel = refreshLabel;
   } else if (freshness === "delayed") {
     freshMetaLabel = `Delayed · ${shortClock(reportBuiltAt)}`;
   } else if (freshness === "stale") {
