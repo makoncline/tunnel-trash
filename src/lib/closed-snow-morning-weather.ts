@@ -84,7 +84,7 @@ export function isFreshMorningWeather(
   feed: MorningWeatherFeed | null | undefined,
   now: number,
 ): feed is MorningWeatherFeed {
-  if (!feed || !feed.resorts.length) return false;
+  if (!feed?.resorts.length) return false;
   const latestClose = Math.max(...feed.resorts.map((r) => Date.parse(r.closesAt) || 0));
   const newestUpdate = Math.max(...feed.resorts.map((r) => Date.parse(r.updatedAt) || 0));
   if (!(latestClose > now)) return false;
