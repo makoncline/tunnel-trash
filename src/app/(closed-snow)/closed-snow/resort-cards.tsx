@@ -59,7 +59,14 @@ import {
 } from "@/lib/closed-snow-road-display";
 import type { ResortRoadEntry, RoadsFeed } from "@/lib/closed-snow-roads";
 import type { SkiDay } from "@/lib/closed-snow-weather";
+import {
+  formatShortHour,
+  skyLabel,
+  type MorningWeatherFeed,
+  type MorningWeatherResort,
+} from "@/lib/closed-snow-morning-weather";
 import type { ForecastDay, ForecastFeed, ResortForecast } from "@/lib/closed-snow-forecast";
+import recStyles from "./recs.module.css";
 import { comparePinnedFirst } from "@/lib/closed-snow-pins";
 import { listCameraClips, pickDefaultClip } from "@/lib/closed-snow-cameras";
 import { buildResortShareData, triggerShare } from "@/lib/closed-snow-share";
@@ -518,6 +525,7 @@ function StakeWeather({
   name,
   mapsQuery,
   forecast,
+  morningWeather,
   roadEntry,
   originName,
   now,
@@ -528,6 +536,7 @@ function StakeWeather({
   name: string;
   mapsQuery?: string;
   forecast: SkiDay | null;
+  morningWeather?: MorningWeatherResort | null;
   roadEntry: ResortRoadEntry | null;
   originName: string;
   now: number;
@@ -618,7 +627,50 @@ function StakeWeather({
 
   return (
     <div className={styles.weatherRow}>
-      {forecast && day && weekday ? (
+      {morningWeather ? (() => {
+        const snowing =
+          morningWeather.liftHoursSnowInches !== null &&
+          morningWeather.liftHoursSnowInches >= 0.4;
+        const windy =
+          morningWeather.peakGustMph !== null && morningWeather.peakGustMph >= 35;
+        const sky = !snowing && !windy ? skyLabel(morningWeather.avgCloudPct) : null;
+        const gustClock = formatShortHour(morningWeather.peakGustAt);
+        return (
+          <p className={styles.weather}>
+            <time
+              dateTime={morningWeather.opensAt}
+              title={`Lift hours (${morningWeather.date}) · NWS grid`}
+            >
+              {weatherDay.format(new Date(morningWeather.opensAt))}
+            </time>
+            {morningWeather.tempLowF !== null && morningWeather.tempHighF !== null && (
+              <span>{range(morningWeather.tempLowF, morningWeather.tempHighF)}°F</span>
+            )}
+            {sky && <span>{sky}</span>}
+            {morningWeather.peakGustMph !== null && (
+              <span
+                className={windy ? recStyles.weatherGustWarn : undefined}
+                title={
+                  gustClock
+                    ? `Peak gust ${morningWeather.peakGustMph} mph around ${gustClock}`
+                    : `Peak gust ${morningWeather.peakGustMph} mph`
+                }
+              >
+                Gust {morningWeather.peakGustMph} mph
+                {windy && gustClock ? ` @ ${gustClock}` : ""}
+              </span>
+            )}
+            {snowing && morningWeather.liftHoursSnowInches !== null && (
+              <span className={recStyles.weatherSnowChip}>
+                +{morningWeather.liftHoursSnowInches.toFixed(1)}″ lifts
+              </span>
+            )}
+            {morningWeather.thawDuringLifts && !snowing && (
+              <span className={recStyles.weatherThawChip}>Thaw &gt;32°</span>
+            )}
+          </p>
+        );
+      })() : forecast && day && weekday ? (
         <p className={styles.weather}>
           <time dateTime={forecast.startsAt} title={`${weekday} ski hours (9 AM–4 PM MT)`}>
             {weekday}
@@ -951,6 +1003,7 @@ function ResortCard({
   onTimelineScroll,
   now,
   weather,
+  morningWeather,
   roadEntry,
   mapsQuery,
   originName,
@@ -980,6 +1033,7 @@ function ResortCard({
   onTimelineScroll: (event: UIEvent<HTMLDivElement>) => void;
   now: number;
   weather: SkiDay | null;
+  morningWeather?: MorningWeatherResort | null;
   roadEntry: ResortRoadEntry | null;
   mapsQuery?: string;
   originName: string;
@@ -1142,6 +1196,7 @@ function ResortCard({
         name={resort.name}
         mapsQuery={mapsQuery}
         forecast={weather}
+        morningWeather={morningWeather}
         roadEntry={roadEntry}
         originName={originName}
         now={now}
@@ -1288,6 +1343,7 @@ export function ResortCards({
   current,
   now,
   weather,
+  morningWeather,
   roads,
   forecast,
   resortsMeta,
@@ -1308,6 +1364,7 @@ export function ResortCards({
   current: Feed;
   now: number;
   weather: SkiDay | null;
+  morningWeather?: MorningWeatherFeed | null;
   roads: RoadsFeed | null;
   forecast?: ForecastFeed | null;
   resortsMeta?: ResortMetaMap;
@@ -1657,6 +1714,10 @@ export function ResortCards({
                   onTimelineScroll={onTimelineScroll}
                   now={now}
                   weather={weather}
+                  morningWeather={
+                    morningWeather?.resorts.find((entry) => entry.resortId === resort.resortId) ??
+                    null
+                  }
                   roadEntry={roadById.get(resort.resortId) ?? null}
                   mapsQuery={resortsMeta?.[resort.resortId]?.mapsQuery}
                   originName={originName}
@@ -1696,6 +1757,10 @@ export function ResortCards({
           reference={reference}
           roadEntry={roadById.get(dialogResort.resortId) ?? null}
           forecast={forecastById.get(dialogResort.resortId) ?? null}
+          morningWeather={
+            morningWeather?.resorts.find((entry) => entry.resortId === dialogResort.resortId) ??
+            null
+          }
           originName={originName}
           now={now}
           onBack={dialog?.fromDetails ? () => setDialog({ resortId: dialogResort.resortId, date: null }) : undefined}

@@ -1,0 +1,52 @@
+/* First-chair weather chips & detail grid */
+.weatherGustWarn {
+  color: var(--warning);
+  font-weight: 650;
+}
+.weatherSnowChip {
+  color: var(--accent);
+  font-weight: 650;
+}
+.weatherThawChip {
+  color: var(--warning);
+  font-weight: 600;
+}
+.weatherGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.weatherGrid > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.weatherGrid dt {
+  font-size: 10px;
+  color: var(--muted);
+}
+.weatherGrid dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 650;
+  color: var(--foreground);
+}
+.weatherGrid dd.weatherGustWarn,
+.weatherGrid dd.weatherThawChip {
+  color: var(--warning);
+}
+.weatherGrid dd.weatherSnowChip {
+  color: var(--accent);
+}
+@media (max-width: 520px) {
+  .weatherGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
