@@ -12,6 +12,13 @@ import {
 } from "@/lib/closed-snow-display";
 import type { RecordAnalyticsAction } from "@/lib/closed-snow-analytics";
 import type { ResortForecast } from "@/lib/closed-snow-forecast";
+import {
+  compassDirection,
+  formatShortHour,
+  skyLabel,
+  type MorningWeatherResort,
+} from "@/lib/closed-snow-morning-weather";
+import recStyles from "./recs.module.css";
 import type { DriveInfo, ResortRoadEntry } from "@/lib/closed-snow-roads";
 import {
   cleanSurfaceCondition,
@@ -211,6 +218,7 @@ function MoreDetails({
   morningCamera,
   roadEntry,
   forecast,
+  morningWeather,
   originName,
   now,
   openDay,
@@ -221,6 +229,7 @@ function MoreDetails({
   morningCamera?: Camera;
   roadEntry: ResortRoadEntry | null;
   forecast: ResortForecast | null;
+  morningWeather?: MorningWeatherResort | null;
   originName: string;
   now: number;
   openDay: (day: Day) => void;
@@ -326,6 +335,85 @@ function MoreDetails({
         )}
         {resort.report.error && <Note warning>{resort.report.error}</Note>}
       </section>
+      {morningWeather && (
+        <section className={styles.section} aria-label="First-chair weather">
+          <div className={styles.sectionHeading}>
+            <h4>First-chair &amp; lift hours weather</h4>
+            {morningWeather.gridUrl && (
+              <a
+                href={morningWeather.gridUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                NWS grid ↗
+              </a>
+            )}
+          </div>
+          <dl className={recStyles.weatherGrid}>
+            <div>
+              <dt>Lift temps</dt>
+              <dd>
+                {morningWeather.tempLowF !== null && morningWeather.tempHighF !== null
+                  ? `${morningWeather.tempLowF}–${morningWeather.tempHighF}°F`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Peak gust</dt>
+              <dd
+                className={
+                  morningWeather.peakGustMph !== null && morningWeather.peakGustMph >= 35
+                    ? recStyles.weatherGustWarn
+                    : undefined
+                }
+              >
+                {morningWeather.peakGustMph !== null
+                  ? `${morningWeather.peakGustMph} mph${morningWeather.peakGustAt ? ` @ ${formatShortHour(morningWeather.peakGustAt)}` : ""}`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Snow during lifts</dt>
+              <dd
+                className={
+                  morningWeather.liftHoursSnowInches !== null &&
+                  morningWeather.liftHoursSnowInches >= 0.4
+                    ? recStyles.weatherSnowChip
+                    : undefined
+                }
+              >
+                {morningWeather.liftHoursSnowInches !== null
+                  ? `${morningWeather.liftHoursSnowInches.toFixed(1)}″`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Surface temp</dt>
+              <dd className={morningWeather.thawDuringLifts ? recStyles.weatherThawChip : undefined}>
+                {morningWeather.thawDuringLifts
+                  ? "Thaw >32°F"
+                  : morningWeather.openTempF !== null
+                    ? `${morningWeather.openTempF}°F at open`
+                    : "Stays frozen"}
+              </dd>
+            </div>
+          </dl>
+          <Note>
+            {[
+              skyLabel(morningWeather.avgCloudPct),
+              compassDirection(morningWeather.windDirectionDeg)
+                ? `Peak gust from ${compassDirection(morningWeather.windDirectionDeg)}`
+                : null,
+              morningWeather.elevationFeet
+                ? `NWS grid ${morningWeather.elevationFeet.toLocaleString()} ft`
+                : null,
+              `Updated ${shortStamp(morningWeather.updatedAt, now)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Note>
+        </section>
+      )}
       {forecast && forecast.runs.length > 0 && (
         <section className={styles.section} aria-label="Snow forecast">
           <ForecastStagger
@@ -593,6 +681,7 @@ export function ResortDetails({
   reference,
   roadEntry,
   forecast,
+  morningWeather,
   originName,
   now,
   onBack,
@@ -608,6 +697,7 @@ export function ResortDetails({
   reference?: Camera["clearedReference"];
   roadEntry: ResortRoadEntry | null;
   forecast: ResortForecast | null;
+  morningWeather?: MorningWeatherResort | null;
   originName: string;
   now: number;
   onBack?: () => void;
@@ -645,6 +735,7 @@ export function ResortDetails({
             morningCamera={morningCamera}
             roadEntry={roadEntry}
             forecast={forecast}
+            morningWeather={morningWeather}
             originName={originName}
             now={now}
             openDay={openDay}

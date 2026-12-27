@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { env } from "@/env";
 import { loadConditions, loadFeed, type Feed } from "@/lib/closed-snow";
 import { loadForecast, type ForecastFeed } from "@/lib/closed-snow-forecast";
+import { loadMorningWeather } from "@/lib/closed-snow-morning-weather";
 import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
 import { loadResortsMeta } from "@/lib/closed-snow-resorts";
 import {
@@ -114,12 +115,13 @@ export default async function ResortSnowStakePage({ params }: PageProps) {
   if (!resort) notFound();
 
   const isr = { revalidate };
-  const [morning, conditions, roads, forecast, resortsMeta] = await Promise.all([
+  const [morning, conditions, roads, forecast, resortsMeta, morningWeather] = await Promise.all([
     loadFeed("morning", fetch, isr),
     loadConditions(fetch, Date.now, isr),
     loadRoads(fetch, isr),
     loadForecast(fetch, isr),
     loadResortsMeta(fetch, isr),
+    loadMorningWeather(fetch, isr),
   ]);
 
   const condition =
@@ -164,6 +166,7 @@ export default async function ResortSnowStakePage({ params }: PageProps) {
         brief={null}
         roads={compactRoadsForSsr(roads)}
         forecast={compactForecastForSsr(forecast, resort.id)}
+        morningWeather={morningWeather}
         resortsMeta={resortsMeta}
         shirtPrice={env.NEXT_PUBLIC_EISENHOWER_PRICE}
         buildId={currentBuildId()}

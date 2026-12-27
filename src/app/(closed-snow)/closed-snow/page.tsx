@@ -3,6 +3,7 @@ import { env } from "@/env";
 import { loadConditions, loadFeed, type Feed } from "@/lib/closed-snow";
 import { loadBrief } from "@/lib/closed-snow-brief";
 import { loadForecast, type ForecastFeed } from "@/lib/closed-snow-forecast";
+import { loadMorningWeather } from "@/lib/closed-snow-morning-weather";
 import { loadRoads, type RoadsFeed } from "@/lib/closed-snow-roads";
 import { loadResortsMeta } from "@/lib/closed-snow-resorts";
 import {
@@ -107,13 +108,14 @@ function compactForecastForSsr(
 
 export default async function ClosedSnowPage() {
   const isr = { revalidate };
-  const [morning, conditions, brief, roads, forecast, resortsMeta] = await Promise.all([
+  const [morning, conditions, brief, roads, forecast, resortsMeta, morningWeather] = await Promise.all([
     loadFeed("morning", fetch, isr),
     loadConditions(fetch, Date.now, isr),
     loadBrief(fetch, isr),
     loadRoads(fetch, isr),
     loadForecast(fetch, isr),
     loadResortsMeta(fetch, isr),
+    loadMorningWeather(fetch, isr),
   ]);
   const emptyCurrent: Feed = {
     kind: "current",
@@ -145,6 +147,7 @@ export default async function ClosedSnowPage() {
         brief={brief}
         roads={compactRoadsForSsr(roads)}
         forecast={compactForecastForSsr(forecast)}
+        morningWeather={morningWeather}
         resortsMeta={resortsMeta}
         shirtPrice={shirtPrice}
         buildId={currentBuildId()}

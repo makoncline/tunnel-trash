@@ -27,6 +27,10 @@ import { currentBrief, currentForecast } from "@/lib/closed-snow-freshness";
 import { visibleOutlookRegionIds } from "@/lib/closed-snow-filters";
 import type { Brief } from "@/lib/closed-snow-brief";
 import type { ForecastFeed } from "@/lib/closed-snow-forecast";
+import {
+  isFreshMorningWeather,
+  type MorningWeatherFeed,
+} from "@/lib/closed-snow-morning-weather";
 import { normalizePinnedResorts, togglePinnedResort } from "@/lib/closed-snow-pins";
 import {
   defaultPreferences,
@@ -122,6 +126,7 @@ export function SnowCameras({
   brief,
   roads,
   forecast,
+  morningWeather,
   resortsMeta,
   shirtPrice,
   buildId,
@@ -134,6 +139,7 @@ export function SnowCameras({
   brief: Brief | null;
   roads: RoadsFeed | null;
   forecast: ForecastFeed | null;
+  morningWeather?: MorningWeatherFeed | null;
   resortsMeta?: ResortMetaMap;
   shirtPrice: string;
   buildId: string;
@@ -143,6 +149,7 @@ export function SnowCameras({
   const [latestBrief, setLatestBrief] = useState(brief);
   const [latestRoads, setLatestRoads] = useState(roads);
   const [latestForecast, setLatestForecast] = useState(forecast);
+  const [latestMorningWeather, setLatestMorningWeather] = useState(morningWeather ?? null);
   const [latestResortsMeta, setLatestResortsMeta] = useState<ResortMetaMap>(resortsMeta ?? {});
   const [feeds, setFeeds] = useState({ current, morning });
   const [resorts, setResorts] = useState(conditions);
@@ -188,8 +195,13 @@ export function SnowCameras({
   const reportsAvailable = resorts.entries.length > 0;
   const freshness = conditionsFreshness(resorts, checkedAt);
   const reportBuiltAt = Date.parse(resorts.builtAt ?? "");
+  const activeMorningWeather = isFreshMorningWeather(latestMorningWeather, checkedAt)
+    ? latestMorningWeather
+    : null;
   const activeWeather =
-    weather && checkedAt < Date.parse(weather.endsAt) ? weather : null;
+    !activeMorningWeather && weather && checkedAt < Date.parse(weather.endsAt)
+      ? weather
+      : null;
 
   const hasDistinctNow = feeds.current.entries.some((live) => {
     const m = findCamera(feeds.morning, live.cameraId);
@@ -327,7 +339,7 @@ export function SnowCameras({
     }
     setRefreshing(!deferredOnly);
     const request = import("./feed-loaders")
-      .then(async ({ loadBrief, loadConditions, loadFeed, loadForecast, loadResortsMeta, loadRoads }) => {
+      .then(async ({ loadBrief, loadConditions, loadFeed, loadForecast, loadMorningWeather, loadResortsMeta, loadRoads }) => {
         const currentRequest = loadFeed("current").then((nextCurrent) => {
           setFeeds((previous) => ({
             ...previous,
@@ -340,10 +352,13 @@ export function SnowCameras({
         const forecastRequest = loadForecast().then((value) => {
           if (value) setLatestForecast(value);
         });
+        const weatherRequest = loadMorningWeather().then((value) => {
+          if (value) setLatestMorningWeather(value);
+        });
         const resortsMetaRequest = loadResortsMeta().then((value) => {
           if (Object.keys(value).length) setLatestResortsMeta(value);
         });
-        const requests = [currentRequest, roadsRequest, forecastRequest, resortsMetaRequest];
+        const requests = [currentRequest, roadsRequest, forecastRequest, weatherRequest, resortsMetaRequest];
         if (!deferredOnly) {
           lastFeedCheck.current = Date.now();
           requests.push(
@@ -373,6 +388,7 @@ export function SnowCameras({
   }, []);
 
   const refreshWeather = useCallback(async () => {
+    if (isFreshMorningWeather(latestMorningWeather, Date.now())) return;
     const now = Date.now();
     if (now < nextWeatherCheck.current) return;
     nextWeatherCheck.current = now + FEED_REFRESH_MS;
@@ -389,7 +405,7 @@ export function SnowCameras({
     } catch {
       // A failed refresh leaves the last ski-day forecast available.
     }
-  }, []);
+  }, [latestMorningWeather]);
 
   useEffect(() => {
     const cleaned = cleanRefreshParams(window.location.href, buildId);
@@ -950,6 +966,7 @@ export function SnowCameras({
           current={displayedCurrent}
           now={checkedAt}
           weather={activeWeather}
+          morningWeather={activeMorningWeather}
           roads={latestRoads}
           forecast={currentForecast(latestForecast, checkedAt) ? latestForecast : null}
           resortsMeta={latestResortsMeta}
